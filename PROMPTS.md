@@ -97,3 +97,23 @@ I saved the initial matrix solver as `code 2.html`. The math was now correct.
 For `code 3.html`, I realized I didn't need to write a brand-new prompt. Instead, I simply added two lines to the existing Prompt 2 specification (demanding the toolbar be horizontal and components be rotatable). Re-running the prompt with those added lines generated `code 3.html`, which has a much better UI and the rotate/delete features.
 
 With the core solver and UI finished, the next steps are to add the final add-ons (animation polish, ghost preview, two extras,).
+# Phase 3 & 4: Editor Polish & Animation
+
+## Prompt 3
+> "Update the existing DC circuit simulator — do not rewrite from scratch. Fix the following bugs and add the missing UX features:
+> 1. Fix the rotation math so wires stay perfectly attached to terminals at all 4 angles.
+> 2. Remove the broken footprint collision detection so components can be placed anywhere.
+> 3. Add a semi-transparent ghost preview that snaps to the grid and turns red on invalid spaces.
+> 4. Add Pan (middle-click or space+drag) and Zoom (mouse wheel, centered on cursor).
+> 5. Add a 'Stop Placement' button and Escape key to cancel active placement.
+> 6. Add a Light/Dark theme toggle.
+> 7. Add comments to every block of code so specific features can be modified easily in the future."
+
+## Conclusion
+The AI successfully fixed the rotation UI bug, added the Ghost Preview, and implemented Pan/Zoom and Themes. The code is now cleanly divided into 13 numbered sections for easy future updates. 
+
+## Action Taken
+I tested the new features. The Ghost Preview works perfectly. The wires stay connected during rotation. The Pan and Zoom are smooth. I saved this as the current working version. 
+
+## Problems Identified (still pending)
+* **Save and Load:** The editor currently cannot save a circuit to a file or load one back. (Required for Phase 3).
