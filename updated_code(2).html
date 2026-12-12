@@ -423,7 +423,31 @@ function handleTerminalClick(compId, index) {
 
 function handleComponentClick(id) {
   if (state.tool === "delete") { const c = compById(id); deleteComponent(id); setStatus("Deleted " + (c ? c.name : "component") + ".", "ok"); return; }
-  const c = compById(id); if (c && c.type === "switch") { saveState(); c.isClosed = !c.isClosed; state.selected = { kind:"component", id }; refresh(); clearResults(); setStatus("Switch " + c.name + " is now " + (c.isClosed ? "CLOSED" : "OPEN") + ".", "ok"); return; }
+  
+  const c = compById(id); 
+  if (c && c.type === "switch") { 
+    saveState(); 
+    c.isClosed = !c.isClosed; 
+    state.selected = { kind:"component", id }; 
+    refresh(); 
+    
+    if (c.isClosed) {
+      const res = simulate();
+      if (res.ok) {
+        startCurrentAnimation(res);
+        renderResults(res);
+        setStatus("Switch " + c.name + " is CLOSED. Simulation running.", "ok");
+      } else {
+        clearResults();
+        setStatus("Switch " + c.name + " is CLOSED, but circuit has errors.", "warn");
+      }
+    } else {
+      clearResults();
+      setStatus("Switch " + c.name + " is OPEN. Simulation stopped.", "ok");
+    }
+    return; 
+  }
+  
   state.pendingTerminal = null; state.selected = { kind:"component", id }; refresh();
 }
 
