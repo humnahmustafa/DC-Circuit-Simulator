@@ -1,1 +1,1 @@
-# Semester-Project-DC-Circuit-Simulator
+# DC-Circuit-Simulator
