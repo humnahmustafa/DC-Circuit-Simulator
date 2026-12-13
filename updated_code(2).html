@@ -396,7 +396,7 @@ function drawOverlay() {
     const gx = Math.round(state.mouse.x / GRID);
     const gy = Math.round(state.mouse.y / GRID);
     const def = DEFS[state.tool];
-    const testC = { type: state.tool, gx: gx - def.centerDx, gy: gy - def.centerDy, rotation: 0, isClosed: false };
+    const testC = { type: state.tool, gx: gx, gy: gy, rotation: 0, isClosed: false };
     drawComponent(testC, true, false);
   }
 }
