@@ -252,7 +252,19 @@ function pathData(points) { return "M " + points.map(p => p.x + " " + p.y).join(
 /* ==========================================
    JAVASCRIPT: 4. COMPONENT & WIRE MANAGEMENT
    ========================================== */
-function newComponent(type, gx, gy) { const def = DEFS[type]; state.counters[type]++; const c = { id:"c" + (state.nextCompId++), type, gx, gy, name:def.prefix + state.counters[type], value:def.defaultValue, rotation:0, isClosed: false }; state.components.push(c); return c; }
+function newComponent(type, gx, gy) {
+  const def = DEFS[type];
+  let count = 1;
+  // Check if a component with this name already exists. If so, try the next number.
+  while (state.components.some(c => c.type === type && c.name === def.prefix + count)) {
+    count++;
+  }
+  state.counters[type] = count;
+  
+  const c = { id: "c" + (state.nextCompId++), type, gx, gy, name: def.prefix + count, value: def.defaultValue, rotation: 0, isClosed: false };
+  state.components.push(c); 
+  return c;
+}
 
 function addWire(fromKey, toKey) { 
   if (fromKey === toKey) return null; 
@@ -279,9 +291,32 @@ function deleteWire(id) {
 
 function placeComponent(type, gx, gy) {
   saveState(); const c = newComponent(type, gx, gy); 
+  
+  // Wire-on-Wire T-Junction Snapping
+  for (let i = 0; i < DEFS[type].terminals.length; i++) {
+    const tPos = terminalInfo(c.id + ":" + i).pos;
+    
+    for (let wIdx = state.wires.length - 1; wIdx >= 0; wIdx--) {
+      const w = state.wires[wIdx];
+      const p1 = terminalInfo(w.from).pos, p2 = terminalInfo(w.to).pos;
+      
+      // Check if terminal is perfectly on the wire's straight path
+      const onWire = (Math.abs(p1.y - p2.y) < 1 && Math.abs(tPos.y - p1.y) < 1 && tPos.x > Math.min(p1.x, p2.x) && tPos.x < Math.max(p1.x, p2.x)) ||
+                     (Math.abs(p1.x - p2.x) < 1 && Math.abs(tPos.x - p1.x) < 1 && tPos.y > Math.min(p1.y, p2.y) && tPos.y < Math.max(p1.y, p2.y));
+                     
+      if (onWire) {
+        // Remove old wire, create two new ones attached to the new component
+        state.wires.splice(wIdx, 1);
+        addWire(w.from, c.id + ":" + i);
+        addWire(c.id + ":" + i, w.to);
+        setStatus("Snapped to wire junction.", "ok");
+        break; 
+      }
+    }
+  }
+  
   state.selected = { kind:"component", id:c.id }; 
   state.pendingTerminal = null; 
-  setStatus("Placed " + c.name + ".", "ok"); 
   refresh(); clearResults();
 }
 
@@ -512,6 +547,22 @@ function simulate() {
   for (const c of state.components) { DEFS[c.type].terminals.forEach((_, i) => { const key = c.id + ":" + i; uf.makeSet(key); termKeys.push(key); }); }
   for (let i = 1; i < grounds.length; i++) uf.union(grounds[0].id + ":0", grounds[i].id + ":0");
   for (const w of state.wires) if (uf.has(w.from) && uf.has(w.to)) uf.union(w.from, w.to);
+  // NEW: Solver T-Junction Check
+  for (const c of state.components) {
+    DEFS[c.type].terminals.forEach((_, i) => {
+      const tPos = terminalInfo(c.id + ":" + i).pos;
+      for (const w of state.wires) {
+        const p1 = terminalInfo(w.from).pos, p2 = terminalInfo(w.to).pos;
+        const onWire = (Math.abs(p1.y - p2.y) < 1 && Math.abs(tPos.y - p1.y) < 1 && tPos.x > Math.min(p1.x, p2.x) - 1 && tPos.x < Math.max(p1.x, p2.x) + 1) ||
+                       (Math.abs(p1.x - p2.x) < 1 && Math.abs(tPos.x - p1.x) < 1 && tPos.y > Math.min(p1.y, p2.y) - 1 && tPos.y < Math.max(p1.y, p2.y) + 1);
+        if (onWire) {
+          uf.union(`${c.id}:${i}`, w.from);
+          uf.union(`${c.id}:${i}`, w.to);
+        }
+      }
+    });
+  }
+  // END NEW
   for (const c of state.components) { if (c.type === "switch" && c.isClosed) uf.union(c.id + ":0", c.id + ":1"); }
 
   const nodeIdOf = new Map(), nodeList = [], rootToNode = new Map();
@@ -526,7 +577,7 @@ function simulate() {
   while (q.length) { const cur = q.shift(); for (const nb of adjacency.get(cur)) if (!reachable.has(nb)) { reachable.add(nb); q.push(nb); } }
   const floating = nodeList.filter(n => !reachable.has(n.id));
   if (floating.length) errors.push("Floating node(s) — not connected to ground: " + floating.map(n => "N" + n.id + " (" + n.terminals.map(terminalLabel).join(", ") + ")").join("; ") + ". Add the missing wires.");
-  for (const n of nodeList) { if (n.terminals.length === 1 && n.id !== gndId) warnings.push(terminalLabel(n.terminals[0]) + " is dangling."); }
+  for (const n of nodeList) { if (n.terminals.length === 1 && n.id !== gndId) warnings.push(terminalLabel(n.terminals[0]) + " is floating node."); }
   if (errors.length) return { ok:false, errors, warnings };
 
   const unknowns = nodeList.filter(n => n.id !== gndId); const rowOf = new Map(); unknowns.forEach((n, i) => rowOf.set(n.id, i));
@@ -658,11 +709,11 @@ function renderResults(res) {
 
 function loadExample() {
   state.components = []; state.wires = []; state.nextCompId = 1; state.nextWireId = 1; state.counters = { vsource:0, resistor:0, ground:0, switch:0 }; state.selected = null; state.pendingTerminal = null; state.mouse = null; state.history = [];
-  const v1 = newComponent("vsource", 1, 3); v1.value = 10;
-  const sw = newComponent("switch", 4, 3); 
-  const r1 = newComponent("resistor", 6, 3); r1.value = 1000;
-  const r2 = newComponent("resistor", 6, 8); r2.value = 1000;
-  const gnd = newComponent("ground", 1, 8);
+  const v1 = newComponent("vsource", 2, 6); v1.value = 10;
+  const sw = newComponent("switch", 6, 6); 
+  const r1 = newComponent("resistor", 10, 6); r1.value = 1000;
+  const r2 = newComponent("resistor", 10, 14); r2.value = 1000;
+  const gnd = newComponent("ground", 2, 14);
   addWire(v1.id + ":1", sw.id + ":0"); addWire(sw.id + ":1", r1.id + ":0"); addWire(r1.id + ":1", r2.id + ":1"); addWire(r2.id + ":0", gnd.id + ":0"); addWire(v1.id + ":0", gnd.id + ":0");
   state.selected = null; refresh(); setStatus("Example loaded: 10 V source, Switch, two 1 kΩ resistors in series. Press Run Simulation.", "ok"); clearResults();
 }
