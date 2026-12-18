@@ -190,7 +190,8 @@ const state = {
   tool:"select", selected:null, pendingTerminal:null, mouse:null, lastResult:null, history:[],
   view: { x: 0, y: 0, zoom: 1 }, // Pan and Zoom coordinates
   isPanning: false,
-  panStart: { x: 0, y: 0, vx: 0, vy: 0 }
+  panStart: { x: 0, y: 0, vx: 0, vy: 0 },
+  ghostRot: 0
 };
 
 let currentAnim = null;
@@ -291,6 +292,7 @@ function deleteWire(id) {
 
 function placeComponent(type, gx, gy) {
   saveState(); const c = newComponent(type, gx, gy); 
+  c.rotation = state.ghostRot;
   
   // Wire-on-Wire T-Junction Snapping
   for (let i = 0; i < DEFS[type].terminals.length; i++) {
@@ -300,12 +302,10 @@ function placeComponent(type, gx, gy) {
       const w = state.wires[wIdx];
       const p1 = terminalInfo(w.from).pos, p2 = terminalInfo(w.to).pos;
       
-      // Check if terminal is perfectly on the wire's straight path
       const onWire = (Math.abs(p1.y - p2.y) < 1 && Math.abs(tPos.y - p1.y) < 1 && tPos.x > Math.min(p1.x, p2.x) && tPos.x < Math.max(p1.x, p2.x)) ||
                      (Math.abs(p1.x - p2.x) < 1 && Math.abs(tPos.x - p1.x) < 1 && tPos.y > Math.min(p1.y, p2.y) && tPos.y < Math.max(p1.y, p2.y));
                      
       if (onWire) {
-        // Remove old wire, create two new ones attached to the new component
         state.wires.splice(wIdx, 1);
         addWire(w.from, c.id + ":" + i);
         addWire(c.id + ":" + i, w.to);
@@ -326,7 +326,6 @@ function tryRotate(id) {
   saveState(); refresh(); clearResults(); 
   setStatus("Rotated " + c.name + " to " + c.rotation + "\u00B0.", "ok");
 }
-
 /* ==========================================
    JAVASCRIPT: 5. HISTORY (UNDO)
    ========================================== */
@@ -431,7 +430,7 @@ function drawOverlay() {
     const gx = Math.round(state.mouse.x / GRID);
     const gy = Math.round(state.mouse.y / GRID);
     const def = DEFS[state.tool];
-    const testC = { type: state.tool, gx: gx, gy: gy, rotation: 0, isClosed: false };
+    const testC = { type: state.tool, gx: gx, gy: gy, rotation: state.ghostRot, isClosed: false };
     drawComponent(testC, true, false);
   }
 }
@@ -712,11 +711,11 @@ function renderResults(res) {
 
 function loadExample() {
   state.components = []; state.wires = []; state.nextCompId = 1; state.nextWireId = 1; state.counters = { vsource:0, resistor:0, ground:0, switch:0 }; state.selected = null; state.pendingTerminal = null; state.mouse = null; state.history = [];
-  const v1 = newComponent("vsource", 2, 6); v1.value = 10;
-  const sw = newComponent("switch", 6, 6); 
-  const r1 = newComponent("resistor", 10, 6); r1.value = 1000;
-  const r2 = newComponent("resistor", 10, 14); r2.value = 1000;
-  const gnd = newComponent("ground", 2, 14);
+  const v1 = newComponent("vsource", 2, 4); v1.value = 10;
+  const sw = newComponent("switch", 6, 4); 
+  const r1 = newComponent("resistor", 10, 4); r1.value = 1000;
+  const r2 = newComponent("resistor", 10, 9); r2.value = 1000;
+  const gnd = newComponent("ground", 2, 9);;
   addWire(v1.id + ":1", sw.id + ":0"); addWire(sw.id + ":1", r1.id + ":0"); addWire(r1.id + ":1", r2.id + ":1"); addWire(r2.id + ":0", gnd.id + ":0"); addWire(v1.id + ":0", gnd.id + ":0");
   state.selected = null; refresh();
   setStatus("Example loaded: 10 V source, Switch, two 1 kΩ resistors in series. Click the switch to close it and start the simulation.", "ok");
@@ -729,6 +728,7 @@ function clearAll() {
 
 function selectTool(tool) {
   state.tool = tool; state.pendingTerminal = null; state.mouse = null;
+  state.ghostRot = 0;
   document.querySelectorAll(".tool").forEach(btn => { btn.classList.toggle("active", btn.dataset.tool === tool); });
   document.getElementById("stopBtn").style.display = (tool !== "select") ? "inline-block" : "none";
   svg.style.cursor = DEFS[tool] ? "crosshair" : (tool === 'select' ? "default" : "crosshair"); 
@@ -929,7 +929,17 @@ svg.addEventListener("drop", ev => {
 document.addEventListener("keydown", ev => {
   if (ev.code === "Space" && document.activeElement.tagName !== "INPUT") isSpaceDown = true;
   if ((ev.ctrlKey || ev.metaKey) && ev.key === "z") { ev.preventDefault(); undo(); return; }
-  if ((ev.key === "r" || ev.key === "R") && document.activeElement.tagName !== "INPUT" && state.selected && state.selected.kind === "component") { ev.preventDefault(); tryRotate(state.selected.id); return; }
+  if ((ev.key === "r" || ev.key === "R") && document.activeElement.tagName !== "INPUT") {
+  if (DEFS[state.tool]) {
+    state.ghostRot = (state.ghostRot + 90) % 360;
+    render();
+    ev.preventDefault();
+    return;
+  }
+  if (state.selected && state.selected.kind === "component") {
+    ev.preventDefault(); tryRotate(state.selected.id); return;
+  }
+}
   if (ev.key === "Escape") { 
     state.pendingTerminal = null; 
     state.selected = null; 

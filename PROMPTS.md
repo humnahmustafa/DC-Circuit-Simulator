@@ -137,3 +137,19 @@ I tested the new features. The Ghost Preview works perfectly. The wires stay con
 ### Prompt: Fix vertical wire elongation in example
 - **Prompt Used:** "Horizontal is good now, reduce vertical."
 - **Result:** ✅ Worked. Changed `r2` and `gnd` y-coordinates from 12 to 9, making the example circuit compact and properly proportioned.
+### Feature: Ghost Preview Rotation (Rotate before placing)
+
+**Goal:** Allow the user to rotate the ghost preview with the R key before placing a component, so vertical resistors/switches can be mapped out with less effort.
+
+**Prompts & Iterations:**
+
+1. **Prompt:** "Add ghost preview rotation. Right now I can only rotate after placing. I want to press R while the ghost is active to rotate it before placing, then place it in that orientation."
+   - **Result:** ✅ Concept worked. The solution involved adding `ghostRot: 0` to the state, using it in `drawOverlay()` and `placeComponent()`, and handling `R` keydown before checking `state.selected`.
+
+2. **Prompt:** "I added `ghostRot: 0` to `state` but I am getting an error."
+   - **Result:** ❌ Error caused by duplicate `const state = {` declaration — I pasted the new state block next to the old one instead of replacing it. Fixed by deleting the old state block and keeping only the one with `ghostRot`.
+
+3. **Prompt:** "Step 3 (`placeComponent`) gives 'declaration expected' error."
+   - **Result:** ❌ The old T-Junction wiring code was left floating below the new `placeComponent` function because I replaced only the top half of the function. Fixed by replacing the entire Section 4 with a single complete `placeComponent` that includes both `c.rotation = state.ghostRot;` and the T-Junction code inside the same function body.
+
+**Final State:** ✅ Ghost rotation works. R rotates the ghost while placing, R also rotates the selected component after placing, and switching tools resets the ghost rotation to 0.
