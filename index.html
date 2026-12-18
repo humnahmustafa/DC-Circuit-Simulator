@@ -688,7 +688,10 @@ function updateRunButton(isRunning) {
 }
 function clearResults() {
   stopCurrentAnimation(); state.lastResult = null;
-  document.getElementById("results").innerHTML = '<p class="hint">Press <b>Run Simulation</b> to solve the circuit.</p>';
+  const hasSwitch = state.components.some(c => c.type === "switch");
+  document.getElementById("results").innerHTML = hasSwitch
+    ? '<p class="hint">Click the switch to close it and start the simulation.</p>'
+    : '<p class="hint">Press <b>Run Simulation</b> to solve the circuit.</p>';
 }
 
 /* ==========================================
@@ -715,7 +718,9 @@ function loadExample() {
   const r2 = newComponent("resistor", 10, 14); r2.value = 1000;
   const gnd = newComponent("ground", 2, 14);
   addWire(v1.id + ":1", sw.id + ":0"); addWire(sw.id + ":1", r1.id + ":0"); addWire(r1.id + ":1", r2.id + ":1"); addWire(r2.id + ":0", gnd.id + ":0"); addWire(v1.id + ":0", gnd.id + ":0");
-  state.selected = null; refresh(); setStatus("Example loaded: 10 V source, Switch, two 1 kΩ resistors in series. Press Run Simulation.", "ok"); clearResults();
+  state.selected = null; refresh();
+  setStatus("Example loaded: 10 V source, Switch, two 1 kΩ resistors in series. Click the switch to close it and start the simulation.", "ok");
+  clearResults();
 }
 
 function clearAll() {
@@ -937,6 +942,7 @@ document.addEventListener("keydown", ev => {
 document.addEventListener("keyup", ev => {
   if (ev.code === "Space") isSpaceDown = false;
 });
+
 
 /* ==========================================
    JAVASCRIPT: 13. INITIALIZATION
