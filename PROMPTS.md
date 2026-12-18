@@ -122,3 +122,18 @@ I tested the new features. The Ghost Preview works perfectly. The wires stay con
 - **Prompt Used:** "Add Save and Load functionality to the simulator. Save should export the current components, wires, and counters to a `.json` file. Load should read a `.json` file and restore the circuit to the canvas. Keep the solver unchanged."
 - **Result:** ✅ Worked. Added a `💾 Save` button that downloads the circuit state as JSON, and a `📂 Load` button that reads a JSON file and restores the components and wires. Save/Load is now complete for Phase 3.
 
+### Prompt: Updated switch/run hint messages
+- **Prompt Used:** "TA review comment: Keep the switch open, but change the message after loading the example. It should say 'Click the switch to start the simulation' when a switch is present, and 'Press Run Simulation' when there is no switch."
+- **Result:** ✅ Worked. Updated `clearResults()` to dynamically check for switches in the circuit and show the correct hint in both the results panel and status bar.
+
+### Prompt: Grid resize to 20px
+- **Prompt Used:** "Make the grid smaller (1 square = 4 smaller squares) so I can place components more precisely. Keep components the same size."
+- **Result:** ❌ Did not work directly. Changing GRID to 20 worked for the grid pattern, but the component drawing coordinates in Section 6 were still sized for 40px, causing visual misalignment between terminals and wires.
+
+### Prompt: Fix horizontal wire elongation in example
+- **Prompt Used:** "Wires in the example circuit are too long horizontally after the grid resize. Pull the components closer horizontally."
+- **Result:** ❌ First attempt did not fix the issue. Reducing the coordinates from (2,7,12) to (2,6,10) helped, but vertical spacing was still off.
+
+### Prompt: Fix vertical wire elongation in example
+- **Prompt Used:** "Horizontal is good now, reduce vertical."
+- **Result:** ✅ Worked. Changed `r2` and `gnd` y-coordinates from 12 to 9, making the example circuit compact and properly proportioned.
