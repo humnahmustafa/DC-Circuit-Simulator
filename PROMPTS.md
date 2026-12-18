@@ -117,3 +117,8 @@ I tested the new features. The Ghost Preview works perfectly. The wires stay con
 
 ## Problems Identified (still pending)
 * **Save and Load:** The editor currently cannot save a circuit to a file or load one back. (Required for Phase 3).
+
+### Prompt: Save and Load Circuit (Phase 3 Complete)
+- **Prompt Used:** "Add Save and Load functionality to the simulator. Save should export the current components, wires, and counters to a `.json` file. Load should read a `.json` file and restore the circuit to the canvas. Keep the solver unchanged."
+- **Result:** ✅ Worked. Added a `💾 Save` button that downloads the circuit state as JSON, and a `📂 Load` button that reads a JSON file and restores the components and wires. Save/Load is now complete for Phase 3.
+
