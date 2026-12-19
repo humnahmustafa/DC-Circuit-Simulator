@@ -133,6 +133,7 @@
   <button class="tool" data-tool="resistor" draggable="true">▭ Resistor</button>
   <button class="tool" data-tool="ground" draggable="true">⏚ Ground</button>
   <button class="tool" data-tool="switch" draggable="true">⏻ Switch</button>
+  <button class="tool" data-tool="ammeter" draggable="true"> Ammeter</button>
   <button class="tool" data-tool="delete">🗑 Delete</button>
   
 </div>
@@ -180,7 +181,8 @@ const DEFS = {
   vsource: { label:"DC Voltage Source", prefix:"V", unit:"V", defaultValue:10, centerDx:1, centerDy:0, footprint:[{dx:0,dy:0},{dx:1,dy:0},{dx:2,dy:0}], terminals:[{ dx:0, dy:0, dir:{x:-1,y:0}, label:"\u2212" },{ dx:2, dy:0, dir:{x: 1,y:0}, label:"+" }] },
   resistor: { label:"Resistor", prefix:"R", unit:"\u03A9", defaultValue:1000, centerDx:1, centerDy:0, footprint:[{dx:0,dy:0},{dx:1,dy:0},{dx:2,dy:0}], terminals:[{ dx:0, dy:0, dir:{x:-1,y:0}, label:"a" },{ dx:2, dy:0, dir:{x: 1,y:0}, label:"b" }] },
   switch: { label:"Switch", prefix:"S", unit:"", defaultValue:null, centerDx:1, centerDy:0, footprint:[{dx:0,dy:0},{dx:1,dy:0},{dx:2,dy:0}], terminals:[{ dx:0, dy:0, dir:{x:-1,y:0}, label:"a" },{ dx:2, dy:0, dir:{x: 1,y:0}, label:"b" }] },
-  ground: { label:"Ground (0 V reference)", prefix:"GND", unit:"", defaultValue:null, centerDx:0, centerDy:0, footprint:[{dx:0,dy:0}], terminals:[ { dx:0, dy:0, dir:{x:0,y:-1}, label:"" } ] }
+  ground: { label:"Ground (0 V reference)", prefix:"GND", unit:"", defaultValue:null, centerDx:0, centerDy:0, footprint:[{dx:0,dy:0}], terminals:[ { dx:0, dy:0, dir:{x:0,y:-1}, label:"" } ] },
+  ammeter: { label:"Ammeter", prefix:"A", unit:"A", defaultValue:null, centerDx:1, centerDy:0, footprint:[{dx:0,dy:0},{dx:1,dy:0},{dx:2,dy:0}], terminals:[{ dx:0, dy:0, dir:{x:-1,y:0}, label:"-" },{ dx:2, dy:0, dir:{x: 1,y:0}, label:"+" }] }
 };
 
 // Global state management for the entire application
@@ -382,6 +384,7 @@ function drawComponent(c, isGhost = false, invalid = false) {
   if (c.type === "resistor") { g.appendChild(svgEl("line", {x1:0,y1:0,x2:20,y2:0,class:"lead"})); g.appendChild(svgEl("line", {x1:60,y1:0,x2:80,y2:0,class:"lead"})); g.appendChild(svgEl("rect", {x:20,y:-13,width:40,height:26,rx:3,class:"sym-body"})); }
   else if (c.type === "vsource") { g.appendChild(svgEl("line", {x1:0,y1:0,x2:24,y2:0,class:"lead"})); g.appendChild(svgEl("line", {x1:56,y1:0,x2:80,y2:0,class:"lead"})); g.appendChild(svgEl("circle", {cx:40,cy:0,r:16,class:"sym-body"})); const minus = svgEl("text", {x:32,y:5,class:"sym-text","text-anchor":"middle"}); minus.textContent = "\u2212"; g.appendChild(minus); const plus = svgEl("text", {x:48,y:5,class:"sym-text","text-anchor":"middle"}); plus.textContent = "+"; g.appendChild(plus); }
   else if (c.type === "switch") { g.appendChild(svgEl("line", {x1:0,y1:0,x2:24,y2:0,class:"lead"})); g.appendChild(svgEl("line", {x1:56,y1:0,x2:80,y2:0,class:"lead"})); g.appendChild(svgEl("circle", {cx:24,cy:0,r:3,class:"sym-body"})); g.appendChild(svgEl("circle", {cx:56,cy:0,r:3,class:"sym-body"})); if (c.isClosed) { g.appendChild(svgEl("line", {x1:24,y1:0,x2:56,y2:0,class:"lead"})); } else { g.appendChild(svgEl("line", {x1:24,y1:0,x2:50,y2:-16,class:"lead"})); } }
+  else if (c.type === "ammeter") { g.appendChild(svgEl("line", {x1:0,y1:0,x2:24,y2:0,class:"lead"})); g.appendChild(svgEl("line", {x1:56,y1:0,x2:80,y2:0,class:"lead"})); g.appendChild(svgEl("circle", {cx:40,cy:0,r:16,class:"sym-body"})); const aLabel = svgEl("text", {x:40,y:5,class:"sym-text","text-anchor":"middle"}); aLabel.textContent = "A"; g.appendChild(aLabel); }
   else if (c.type === "ground") { g.appendChild(svgEl("line", {x1:0,y1:0,x2:0,y2:14,class:"lead"})); g.appendChild(svgEl("line", {x1:-17,y1:14,x2:17,y2:14,class:"lead"})); g.appendChild(svgEl("line", {x1:-11,y1:22,x2:11,y2:22,class:"lead"})); g.appendChild(svgEl("line", {x1:-5,y1:30,x2:5,y2:30,class:"lead"})); }
   
   // Draw Labels (Only if not a ghost)
@@ -472,7 +475,7 @@ function handleComponentClick(id) {
         renderResults(res);
         setStatus("Switch " + c.name + " is CLOSED. Simulation running.", "ok");
       } else {
-        clearResults();
+         renderResults(res);
         setStatus("Switch " + c.name + " is CLOSED, but circuit has errors.", "warn");
       }
     } else {
@@ -528,6 +531,7 @@ function simulate() {
   if (state.components.length === 0) return { ok:false, errors:["The workspace is empty. Add a voltage source, two resistors and a ground."], warnings:[] };
   const grounds = state.components.filter(c => c.type === "ground");
   const sources = state.components.filter(c => c.type === "vsource");
+  const ammeters = state.components.filter(c => c.type === "ammeter");
   const resistors = state.components.filter(c => c.type === "resistor");
   if (grounds.length === 0) errors.push("No ground found — a 0 V reference is required.");
   if (sources.length === 0) errors.push("No DC voltage source found.");
@@ -563,6 +567,7 @@ function simulate() {
   }
   // END NEW
   for (const c of state.components) { if (c.type === "switch" && c.isClosed) uf.union(c.id + ":0", c.id + ":1"); }
+ 
 
   const nodeIdOf = new Map(), nodeList = [], rootToNode = new Map();
   for (const key of termKeys) { const root = uf.find(key); let node = rootToNode.get(root); if (!node) { node = { id:nodeList.length, terminals:[] }; rootToNode.set(root, node); nodeList.push(node); } node.terminals.push(key); nodeIdOf.set(key, node.id); }
@@ -580,7 +585,7 @@ function simulate() {
   if (errors.length) return { ok:false, errors, warnings };
 
   const unknowns = nodeList.filter(n => n.id !== gndId); const rowOf = new Map(); unknowns.forEach((n, i) => rowOf.set(n.id, i));
-  const nU = unknowns.length, nS = sources.length, size = nU + nS;
+  const nU = unknowns.length, nS = sources.length, nA = ammeters.length, size = nU + nS + nA;
   const A = Array.from({ length:size }, () => new Array(size).fill(0)); const z = new Array(size).fill(0);
 
   for (const r of resistors) {
@@ -597,6 +602,13 @@ function simulate() {
     if (ineg !== undefined) { A[ineg][row] -= 1; A[row][ineg] -= 1; }
     z[row] = s.value;
   });
+  ammeters.forEach((a, k) => {
+  const nNeg = nodeIdOf.get(a.id + ":0"), nPos = nodeIdOf.get(a.id + ":1"); const row = nU + nS + k;
+  const ip = rowOf.get(nPos), ineg = rowOf.get(nNeg);
+  if (ip !== undefined) { A[ip][row] += 1; A[row][ip] += 1; }
+  if (ineg !== undefined) { A[ineg][row] -= 1; A[row][ineg] -= 1; }
+  z[row] = 0;
+});
 
   const solution = solveLinearSystem(A, z);
   if (!solution) return { ok:false, errors:["Equations unsolvable — likely two ideal sources in parallel or a shorted source."], warnings };
@@ -607,11 +619,13 @@ function simulate() {
   const resistorCurrents = new Map(); const sourceCurrents = new Map();
   for (const r of resistors) { const a = nodeIdOf.get(r.id + ":0"), b = nodeIdOf.get(r.id + ":1"); resistorCurrents.set(r.id, (voltage.get(a) - voltage.get(b)) / r.value); }
   sources.forEach((s, k) => { sourceCurrents.set(s.id, solution[nU + k]); });
+  ammeters.forEach((a, k) => { sourceCurrents.set(a.id, solution[nU + nS + k]); });
 
   const compsOut = [];
   for (const c of state.components) {
     if (c.type === "ground") { compsOut.push({ name:c.name, type:"Ground", value:"\u2014", current:"\u2014", note:"reference node (0 V)" }); continue; }
     if (c.type === "switch") { compsOut.push({ name:c.name, type:"Switch", value:c.isClosed ? "Closed" : "Open", current:c.isClosed ? "\u2014" : "0 A", note:c.isClosed ? "ideal short" : "ideal open" }); continue; }
+    if (c.type === "ammeter") { const J = sourceCurrents.get(c.id) || 0; compsOut.push({ name:c.name, type:"Ammeter", value:"0 \u03A9", current: fmtUnit(Math.abs(J), "A"), note:"ideal ammeter (0 V source)" }); continue; }
     if (c.type === "resistor") {
       const i = resistorCurrents.get(c.id); const p = i * i * c.value; const dirText = Math.abs(i) > 1e-12 ? (i > 0 ? " (a \u2192 b)" : " (b \u2192 a)") : "";
       const a = nodeIdOf.get(c.id + ":0"), b = nodeIdOf.get(c.id + ":1");

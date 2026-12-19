@@ -153,3 +153,30 @@ I tested the new features. The Ghost Preview works perfectly. The wires stay con
    - **Result:** ❌ The old T-Junction wiring code was left floating below the new `placeComponent` function because I replaced only the top half of the function. Fixed by replacing the entire Section 4 with a single complete `placeComponent` that includes both `c.rotation = state.ghostRot;` and the T-Junction code inside the same function body.
 
 **Final State:** ✅ Ghost rotation works. R rotates the ghost while placing, R also rotates the selected component after placing, and switching tools resets the ghost rotation to 0.
+
+## Phase 4: Ammeter, Voltmeter & Switch Error Display
+
+### Feature: Ammeter
+
+**Goal:** Add an ideal ammeter that measures branch current in series.
+
+**Prompts & Iterations:**
+1. **Prompt:** "Add an ammeter component. It should measure current flowing through it when placed in series."
+   - **First attempt:** Treated ammeter as an ideal wire (merged its terminals in Union-Find). ❌ Failed — both terminals collapsed into the same node, so the current read 0 A. The solver correctly reported 0 A because there was no voltage difference between the terminals.
+2. **Prompt:** "The ammeter reads 0 A even when in series. Fix it."
+   - **Second attempt:** Summed resistor and source currents connected to the ammeter node to estimate branch current. ❌ Failed — same root cause (terminals merged), so the calculation was meaningless.
+3. **Prompt:** "Model the ammeter as a 0 V voltage source in the MNA matrix instead."
+   - **Final fix:** Removed the Union-Find merge, added a dedicated MNA stamp (0 V source with its own branch-current row), and read the current from `solution[nU + nS + k]`. ✅ Worked.
+
+**Result:** Ammeter reads correct current (e.g., 5 mA in a 10 V + 2×1 kΩ series circuit; 8.57 mA total in the bridge circuit).
+
+### Feature: Switch-Click Error Display
+
+**Goal:** When closing a switch produces an error (floating node, shorted source, etc.), show the error in the results panel instead of silently clearing it.
+
+**Prompt:** "When I close a switch and the circuit has errors, the results panel just shows 'Circuit incomplete' without details. Show the actual solver errors."
+
+**Fix:** Changed `handleComponentClick` so the failure branch calls `renderResults(res)` instead of `clearResults()`. ✅ Worked.
+
+**Result:** Closing a switch now immediately displays the solver errors in the results panel.
+
