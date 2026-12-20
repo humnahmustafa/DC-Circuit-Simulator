@@ -9,4 +9,4 @@ A plain HTML/CSS/JS DC circuit simulator based on nodal analysis (KCL), solving 
 - Animated current-flow dots with Run / Stop Flow.
 - Load Example and Clear All.
 - Live via GitHub Pages; latest code is `index.html` and older versions are archived in `old/`.
-- Ammeter and Volmeter.
+- Ammeter and Voltmeter.
