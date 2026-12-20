@@ -134,6 +134,7 @@
   <button class="tool" data-tool="ground" draggable="true">⏚ Ground</button>
   <button class="tool" data-tool="switch" draggable="true">⏻ Switch</button>
   <button class="tool" data-tool="ammeter" draggable="true"> Ammeter</button>
+  <button class="tool" data-tool="voltmeter" draggable="true"> Voltmeter</button>
   <button class="tool" data-tool="delete">🗑 Delete</button>
   
 </div>
@@ -182,7 +183,8 @@ const DEFS = {
   resistor: { label:"Resistor", prefix:"R", unit:"\u03A9", defaultValue:1000, centerDx:1, centerDy:0, footprint:[{dx:0,dy:0},{dx:1,dy:0},{dx:2,dy:0}], terminals:[{ dx:0, dy:0, dir:{x:-1,y:0}, label:"a" },{ dx:2, dy:0, dir:{x: 1,y:0}, label:"b" }] },
   switch: { label:"Switch", prefix:"S", unit:"", defaultValue:null, centerDx:1, centerDy:0, footprint:[{dx:0,dy:0},{dx:1,dy:0},{dx:2,dy:0}], terminals:[{ dx:0, dy:0, dir:{x:-1,y:0}, label:"a" },{ dx:2, dy:0, dir:{x: 1,y:0}, label:"b" }] },
   ground: { label:"Ground (0 V reference)", prefix:"GND", unit:"", defaultValue:null, centerDx:0, centerDy:0, footprint:[{dx:0,dy:0}], terminals:[ { dx:0, dy:0, dir:{x:0,y:-1}, label:"" } ] },
-  ammeter: { label:"Ammeter", prefix:"A", unit:"A", defaultValue:null, centerDx:1, centerDy:0, footprint:[{dx:0,dy:0},{dx:1,dy:0},{dx:2,dy:0}], terminals:[{ dx:0, dy:0, dir:{x:-1,y:0}, label:"-" },{ dx:2, dy:0, dir:{x: 1,y:0}, label:"+" }] }
+  ammeter: { label:"Ammeter", prefix:"A", unit:"A", defaultValue:null, centerDx:1, centerDy:0, footprint:[{dx:0,dy:0},{dx:1,dy:0},{dx:2,dy:0}], terminals:[{ dx:0, dy:0, dir:{x:-1,y:0}, label:"-" },{ dx:2, dy:0, dir:{x: 1,y:0}, label:"+" }] },
+  voltmeter: { label:"Voltmeter", prefix:"VM", unit:"V", defaultValue:null, centerDx:1, centerDy:0, footprint:[{dx:0,dy:0},{dx:1,dy:0},{dx:2,dy:0}], terminals:[{ dx:0, dy:0, dir:{x:-1,y:0}, label:"\u2212" },{ dx:2, dy:0, dir:{x: 1,y:0}, label:"+" }] }
 };
 
 // Global state management for the entire application
@@ -384,13 +386,19 @@ function drawComponent(c, isGhost = false, invalid = false) {
   if (c.type === "resistor") { g.appendChild(svgEl("line", {x1:0,y1:0,x2:20,y2:0,class:"lead"})); g.appendChild(svgEl("line", {x1:60,y1:0,x2:80,y2:0,class:"lead"})); g.appendChild(svgEl("rect", {x:20,y:-13,width:40,height:26,rx:3,class:"sym-body"})); }
   else if (c.type === "vsource") { g.appendChild(svgEl("line", {x1:0,y1:0,x2:24,y2:0,class:"lead"})); g.appendChild(svgEl("line", {x1:56,y1:0,x2:80,y2:0,class:"lead"})); g.appendChild(svgEl("circle", {cx:40,cy:0,r:16,class:"sym-body"})); const minus = svgEl("text", {x:32,y:5,class:"sym-text","text-anchor":"middle"}); minus.textContent = "\u2212"; g.appendChild(minus); const plus = svgEl("text", {x:48,y:5,class:"sym-text","text-anchor":"middle"}); plus.textContent = "+"; g.appendChild(plus); }
   else if (c.type === "switch") { g.appendChild(svgEl("line", {x1:0,y1:0,x2:24,y2:0,class:"lead"})); g.appendChild(svgEl("line", {x1:56,y1:0,x2:80,y2:0,class:"lead"})); g.appendChild(svgEl("circle", {cx:24,cy:0,r:3,class:"sym-body"})); g.appendChild(svgEl("circle", {cx:56,cy:0,r:3,class:"sym-body"})); if (c.isClosed) { g.appendChild(svgEl("line", {x1:24,y1:0,x2:56,y2:0,class:"lead"})); } else { g.appendChild(svgEl("line", {x1:24,y1:0,x2:50,y2:-16,class:"lead"})); } }
-  else if (c.type === "ammeter") { g.appendChild(svgEl("line", {x1:0,y1:0,x2:24,y2:0,class:"lead"})); g.appendChild(svgEl("line", {x1:56,y1:0,x2:80,y2:0,class:"lead"})); g.appendChild(svgEl("circle", {cx:40,cy:0,r:16,class:"sym-body"})); const aLabel = svgEl("text", {x:40,y:5,class:"sym-text","text-anchor":"middle"}); aLabel.textContent = "A"; g.appendChild(aLabel); }
+  else if (c.type === "ammeter") { g.appendChild(svgEl("line", {x1:0,y1:0,x2:24,y2:0,class:"lead"})); g.appendChild(svgEl("line", {x1:56,y1:0,x2:80,y2:0,class:"lead"})); g.appendChild(svgEl("circle", {cx:40,cy:0,r:16,class:"sym-body"})); const aLabel = svgEl("text", {x:40,y:5,class:"sym-text","text-anchor":"middle"}); aLabel.textContent = "A"; g.appendChild(aLabel); const aMinus = svgEl("text", {x:12,y:-10,class:"comp-label","text-anchor":"middle"}); aMinus.textContent = "\u2212"; g.appendChild(aMinus); const aPlus = svgEl("text", {x:68,y:-10,class:"comp-label","text-anchor":"middle"}); aPlus.textContent = "+"; g.appendChild(aPlus); }
+  else if (c.type === "voltmeter") { g.appendChild(svgEl("line", {x1:0,y1:0,x2:24,y2:0,class:"lead"})); g.appendChild(svgEl("line", {x1:56,y1:0,x2:80,y2:0,class:"lead"})); g.appendChild(svgEl("circle", {cx:40,cy:0,r:16,class:"sym-body"})); const vLabel = svgEl("text", {x:40,y:5,class:"sym-text","text-anchor":"middle"}); vLabel.textContent = "V"; g.appendChild(vLabel); const vMinus = svgEl("text", {x:12,y:-10,class:"comp-label","text-anchor":"middle"}); vMinus.textContent = "\u2212"; g.appendChild(vMinus); const vPlus = svgEl("text", {x:68,y:-10,class:"comp-label","text-anchor":"middle"}); vPlus.textContent = "+"; g.appendChild(vPlus); }
   else if (c.type === "ground") { g.appendChild(svgEl("line", {x1:0,y1:0,x2:0,y2:14,class:"lead"})); g.appendChild(svgEl("line", {x1:-17,y1:14,x2:17,y2:14,class:"lead"})); g.appendChild(svgEl("line", {x1:-11,y1:22,x2:11,y2:22,class:"lead"})); g.appendChild(svgEl("line", {x1:-5,y1:30,x2:5,y2:30,class:"lead"})); }
   
   // Draw Labels (Only if not a ghost)
   if (!isGhost) {
-    let labelText; if (c.type === "ground") labelText = c.name; else if (c.type === "resistor") labelText = c.name + " = " + fmtUnit(c.value, "\u03A9"); else if (c.type === "switch") labelText = c.name + (c.isClosed ? " (Closed)" : " (Open)"); else labelText = c.name + " = " + fmtUnit(c.value, "V");
-    const lx = c.type === "ground" ? 0 : 40; const ly = c.type === "ground" ? -12 : -26; const labelGroup = svgEl("g", { transform:"translate(" + lx + " " + ly + ") rotate(" + (-rot) + ")" }); const lbl = svgEl("text", { class:"comp-label","text-anchor":"middle" }); lbl.textContent = labelText; labelGroup.appendChild(lbl); g.appendChild(labelGroup);
+    let labelText; 
+if (c.type === "ground") labelText = c.name; 
+else if (c.type === "resistor") labelText = c.name + " = " + fmtUnit(c.value, "\u03A9"); 
+else if (c.type === "switch") labelText = c.name + (c.isClosed ? " (Closed)" : " (Open)"); 
+else if (c.type === "ammeter" || c.type === "voltmeter") labelText = c.name + (c.lastReading ? " = " + c.lastReading : "");
+else labelText = c.name + " = " + fmtUnit(c.value, "V");
+    const lx = c.type=== "ground" ? 0 : 40; const ly = c.type === "ground" ? -12 : -26; const labelGroup = svgEl("g", { transform:"translate(" + lx + " " + ly + ") rotate(" + (-rot) + ")" }); const lbl = svgEl("text", { class:"comp-label","text-anchor":"middle" }); lbl.textContent = labelText; labelGroup.appendChild(lbl); g.appendChild(labelGroup);
   }
   
   // Draw Terminals
@@ -473,9 +481,11 @@ function handleComponentClick(id) {
       if (res.ok) {
         startCurrentAnimation(res);
         renderResults(res);
+        render();
         setStatus("Switch " + c.name + " is CLOSED. Simulation running.", "ok");
       } else {
-         renderResults(res);
+        renderResults(res);
+        render();
         setStatus("Switch " + c.name + " is CLOSED, but circuit has errors.", "warn");
       }
     } else {
@@ -487,7 +497,6 @@ function handleComponentClick(id) {
   
   state.pendingTerminal = null; state.selected = { kind:"component", id }; refresh();
 }
-
 function handleWireClick(id) { if (state.tool === "delete") { deleteWire(id); setStatus("Wire deleted.", "ok"); return; } state.pendingTerminal = null; state.selected = { kind:"wire", id }; refresh(); }
 
 function terminalLabel(key) { const parts = key.split(":"); const comp = compById(parts[0]); if (!comp) return key; const t = DEFS[comp.type].terminals[Number(parts[1])]; return t && t.label ? comp.name + "." + t.label : comp.name; }
@@ -503,6 +512,7 @@ function renderProps() {
   let html = '<span class="prop-label">' + esc(c.name) + ' <span class="muted">(' + esc(def.label) + ')</span></span>';
   if (c.type === "ground") { html += '<span class="muted">Ground reference node (0 V)</span>'; }
   else if (c.type === "switch") { html += '<span class="muted">Status: ' + (c.isClosed ? 'Closed' : 'Open') + '</span>'; }
+  else if (c.type === "ammeter" || c.type === "voltmeter") { html += '<span class="muted">Meter (reading shown above symbol)</span>'; }
   else { const inputLabel = c.type === "resistor" ? "Resistance" : "Voltage"; const step = c.type === "resistor" ? "100" : "1"; const min = c.type === "resistor" ? ' min="1"' : ""; html += '<label>' + inputLabel + '</label><input type="number" id="valueInput" value="' + c.value + '" step="' + step + '"' + min + '><span class="unit">' + def.unit + '</span>'; }
   html += '<span class="muted">Rotation: ' + (c.rotation || 0) + '\u00B0</span><button id="rotBtn">↻ Rotate (R)</button><button class="danger" id="delBtn">Delete component</button>';
   box.innerHTML = html;
@@ -625,7 +635,15 @@ function simulate() {
   for (const c of state.components) {
     if (c.type === "ground") { compsOut.push({ name:c.name, type:"Ground", value:"\u2014", current:"\u2014", note:"reference node (0 V)" }); continue; }
     if (c.type === "switch") { compsOut.push({ name:c.name, type:"Switch", value:c.isClosed ? "Closed" : "Open", current:c.isClosed ? "\u2014" : "0 A", note:c.isClosed ? "ideal short" : "ideal open" }); continue; }
-    if (c.type === "ammeter") { const J = sourceCurrents.get(c.id) || 0; compsOut.push({ name:c.name, type:"Ammeter", value:"0 \u03A9", current: fmtUnit(Math.abs(J), "A"), note:"ideal ammeter (0 V source)" }); continue; }
+    if (c.type === "ammeter") { const J = sourceCurrents.get(c.id) || 0; c.lastReading = fmtUnit(Math.abs(J), "A"); compsOut.push({ name:c.name, type:"Ammeter", value:"0 \u03A9", current: c.lastReading, note:"ideal ammeter (0 V source)" }); continue; }
+    if (c.type === "voltmeter") {
+     const nNeg = nodeIdOf.get(c.id + ":0");
+     const nPos = nodeIdOf.get(c.id + ":1");
+     const vDiff = (voltage.get(nPos) || 0) - (voltage.get(nNeg) || 0);
+    c.lastReading = fmtUnit(vDiff, "V");
+    compsOut.push({ name:c.name, type:"Voltmeter", value:"\u221E \u03A9", current:"0 A", note:"V = " + fmtUnit(vDiff, "V") });
+    continue;
+}
     if (c.type === "resistor") {
       const i = resistorCurrents.get(c.id); const p = i * i * c.value; const dirText = Math.abs(i) > 1e-12 ? (i > 0 ? " (a \u2192 b)" : " (b \u2192 a)") : "";
       const a = nodeIdOf.get(c.id + ":0"), b = nodeIdOf.get(c.id + ":1");
@@ -701,6 +719,7 @@ function updateRunButton(isRunning) {
 }
 function clearResults() {
   stopCurrentAnimation(); state.lastResult = null;
+  state.components.forEach(c => { if (c.type === "ammeter" || c.type === "voltmeter") c.lastReading = null; });
   const hasSwitch = state.components.some(c => c.type === "switch");
   document.getElementById("results").innerHTML = hasSwitch
     ? '<p class="hint">Click the switch to close it and start the simulation.</p>'
@@ -715,12 +734,31 @@ function renderResults(res) {
   if (res.errors.length) html += '<div class="msg error"><b>Errors</b><ul>' + res.errors.map(e => "<li>" + esc(e) + "</li>").join("") + "</ul></div>";
   if (res.warnings.length) html += '<div class="msg warn"><b>Warnings</b><ul>' + res.warnings.map(e => "<li>" + esc(e) + "</li>").join("") + "</ul></div>";
   if (!res.ok) { box.innerHTML = html; return; }
+  
   html += '<div class="msg ok"><b>Simulation successful</b> — amber dots show current direction.</div>';
   html += "<h3>Node voltages</h3><table><thead><tr><th>Node</th><th>Voltage</th><th>Terminals</th></tr></thead><tbody>";
   for (const n of res.nodes) { html += "<tr><td>" + n.name + (n.isGround ? ' <span class="tag">GND</span>' : "") + "</td><td class='num'>" + fmtUnit(n.voltage, "V") + "</td><td class='small'>" + esc(n.terminals.join(", ")) + "</td></tr>"; }
-  html += "</tbody></table><h3>Components</h3><table><thead><tr><th>Part</th><th>Value</th><th>Current</th><th>Details</th></tr></thead><tbody>";
-  for (const c of res.components) { html += "<tr><td>" + esc(c.name) + "</td><td class='num'>" + esc(c.value) + "</td><td class='num'>" + esc(c.current) + "</td><td class='small'>" + esc(c.note) + "</td></tr>"; }
-  html += "</tbody></table>"; box.innerHTML = html;
+  html += "</tbody></table>";
+
+  const compsList = res.components.filter(c => c.type !== "Ammeter" && c.type !== "Voltmeter");
+  const metersList = res.components.filter(c => c.type === "Ammeter" || c.type === "Voltmeter");
+
+  html += "<h3>Components</h3><table><thead><tr><th>Part</th><th>Value</th><th>Current</th><th>Details</th></tr></thead><tbody>";
+  for (const c of compsList) { html += "<tr><td>" + esc(c.name) + "</td><td class='num'>" + esc(c.value) + "</td><td class='num'>" + esc(c.current) + "</td><td class='small'>" + esc(c.note) + "</td></tr>"; }
+  html += "</tbody></table>";
+
+  if (metersList.length > 0) {
+    html += "<h3>Meters</h3><table><thead><tr><th>Meter</th><th>Reading</th><th>Type</th></tr></thead><tbody>";
+    for (const m of metersList) {
+      let reading;
+      if (m.type === "Ammeter") reading = m.current;
+      else reading = m.note.replace(/^V = /, "");
+      html += "<tr><td>" + esc(m.name) + "</td><td class='num'>" + esc(reading) + "</td><td class='small'>" + esc(m.type) + "</td></tr>";
+    }
+    html += "</tbody></table>";
+  }
+
+  box.innerHTML = html;
 }
 
 function loadExample() {

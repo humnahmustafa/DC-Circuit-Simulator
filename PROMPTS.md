@@ -180,3 +180,25 @@ I tested the new features. The Ghost Preview works perfectly. The wires stay con
 
 **Result:** Closing a switch now immediately displays the solver errors in the results panel.
 
+### Feature: Voltmeter Polarity + Meters Table Separation + Live Readings
+
+**Goal:** Make voltmeter reading respect its orientation (positive at 0°, negative when rotated 180°), show meter readings directly above the symbol on the canvas, and separate meters from regular components in the results panel.
+
+**Prompts & Iterations:**
+
+1. **Prompt:** "The voltmeter reading is in the details column of the results panel. Show it above the meter symbol on the canvas so users notice it immediately."
+   - **Result:** ✅ Worked. Added `c.lastReading` to meters after simulation and updated label logic in `drawComponent` to display `VM1 = 5 V` or `A1 = 5 mA` above the symbol.
+
+2. **Prompt:** "The properties bar shows a Voltage input box for meters — remove it."
+   - **Result:** ✅ Fixed by adding an `ammeter || voltmeter` branch in `renderProps()` that hides the numeric input.
+
+3. **Prompt:** "After closing a switch, the voltmeter reading doesn't update until I click the canvas. Fix it."
+   - **Result:** ✅ Fixed by adding `render();` inside the switch handler (`handleComponentClick`) after `renderResults(res)`.
+
+4. **Prompt:** "Meters are listed in the Components table. They aren't components — they're measurement devices. Separate them."
+   - **Result:** ✅ Fixed by filtering `res.components` in `renderResults()` into `compsList` and `metersList`, rendering a separate **Meters** table with columns `Meter | Reading | Type`.
+
+5. **Prompt:** "When I rotate the voltmeter 180°, the reading stays positive. It should show −5 V when the terminals are reversed."
+   - **Result:** ❌ First attempt did nothing — `Math.abs()` was still wrapping the voltage difference in `simulate()`. Fixed by removing `Math.abs()` from the `vDiff` line. ✅ Now the reading flips sign correctly: `+5 V` at 0°, `−5 V` at 180°.
+
+**Final Result:** Voltmeter and Ammeter now show live readings above the symbol, are listed in a separate Meters table, and the voltmeter sign correctly reflects its orientation. Bridge and example circuits pass hand calculations with correct meter readings.
