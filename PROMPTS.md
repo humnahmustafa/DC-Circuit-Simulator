@@ -202,3 +202,17 @@ I tested the new features. The Ghost Preview works perfectly. The wires stay con
    - **Result:** ❌ First attempt did nothing — `Math.abs()` was still wrapping the voltage difference in `simulate()`. Fixed by removing `Math.abs()` from the `vDiff` line. ✅ Now the reading flips sign correctly: `+5 V` at 0°, `−5 V` at 180°.
 
 **Final Result:** Voltmeter and Ammeter now show live readings above the symbol, are listed in a separate Meters table, and the voltmeter sign correctly reflects its orientation. Bridge and example circuits pass hand calculations with correct meter readings.
+
+### Phase 4 Polish: Voltmeter Polarity + Wire Detach on Rotate
+
+**Goal:** Make the voltmeter polarity intuitive (`+` on the left at 0°, like a voltage source), and stop wires from visually passing through components after rotation.
+
+**Prompts & Iterations:**
+
+1. **Prompt:** "Change the voltmeter so that at 0° the `+` terminal is on the left and `−` on the right — matching how people usually place voltage sources. The reading should be positive when `+` is on the higher-potential side, and negative when rotated 180°."
+   - **Result:** ✅ Worked. Swapped the terminal order in `DEFS` (`+` at index 0, `−` at index 1), updated the drawn polarity markers to match, and changed the readout from `V(term1) − V(term0)` to `V(term0) − V(term1)`. Now 0° reads positive, 180° reads negative.
+
+2. **Prompt:** "When I rotate a component, the wires stay attached and pass through the middle of the rotated body. They should disconnect instead so I can re-wire cleanly."
+   - **Result:** ✅ Worked. `tryRotate()` now filters out every wire whose `from`/`to` starts with the rotated component's id. The status bar reports how many wires were detached. Undo restores them if needed.
+
+**Final Result:** Voltmeter polarity matches typical circuit drawing conventions, and rotating any component cleanly detaches its wires instead of dragging them through the symbol.

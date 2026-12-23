@@ -123,7 +123,6 @@
    <button id="saveBtn">💾 Save</button>
   <button id="loadBtn">📂 Load</button>
   <button id="runBtn" class="primary">▶ Run Simulation</button>
-  
 </header>
 <div class="toolbar" id="toolButtons">
   <span class="toolbar-label">Components</span>
@@ -136,7 +135,6 @@
   <button class="tool" data-tool="ammeter" draggable="true"> Ammeter</button>
   <button class="tool" data-tool="voltmeter" draggable="true"> Voltmeter</button>
   <button class="tool" data-tool="delete">🗑 Delete</button>
-  
 </div>
 <div class="props-bar" id="props">
   <span class="muted">Properties: click a component or wire to edit. Press <b>R</b> or right-click a component to rotate. Middle-drag or Space+drag to pan.</span>
@@ -184,7 +182,8 @@ const DEFS = {
   switch: { label:"Switch", prefix:"S", unit:"", defaultValue:null, centerDx:1, centerDy:0, footprint:[{dx:0,dy:0},{dx:1,dy:0},{dx:2,dy:0}], terminals:[{ dx:0, dy:0, dir:{x:-1,y:0}, label:"a" },{ dx:2, dy:0, dir:{x: 1,y:0}, label:"b" }] },
   ground: { label:"Ground (0 V reference)", prefix:"GND", unit:"", defaultValue:null, centerDx:0, centerDy:0, footprint:[{dx:0,dy:0}], terminals:[ { dx:0, dy:0, dir:{x:0,y:-1}, label:"" } ] },
   ammeter: { label:"Ammeter", prefix:"A", unit:"A", defaultValue:null, centerDx:1, centerDy:0, footprint:[{dx:0,dy:0},{dx:1,dy:0},{dx:2,dy:0}], terminals:[{ dx:0, dy:0, dir:{x:-1,y:0}, label:"-" },{ dx:2, dy:0, dir:{x: 1,y:0}, label:"+" }] },
-  voltmeter: { label:"Voltmeter", prefix:"VM", unit:"V", defaultValue:null, centerDx:1, centerDy:0, footprint:[{dx:0,dy:0},{dx:1,dy:0},{dx:2,dy:0}], terminals:[{ dx:0, dy:0, dir:{x:-1,y:0}, label:"\u2212" },{ dx:2, dy:0, dir:{x: 1,y:0}, label:"+" }] }
+  // CHANGE 1: Voltmeter now has + on left (terminal 0), - on right (terminal 1)
+  voltmeter: { label:"Voltmeter", prefix:"VM", unit:"V", defaultValue:null, centerDx:1, centerDy:0, footprint:[{dx:0,dy:0},{dx:1,dy:0},{dx:2,dy:0}], terminals:[{ dx:0, dy:0, dir:{x:-1,y:0}, label:"+" },{ dx:2, dy:0, dir:{x: 1,y:0}, label:"\u2212" }] }
 };
 
 // Global state management for the entire application
@@ -260,7 +259,6 @@ function pathData(points) { return "M " + points.map(p => p.x + " " + p.y).join(
 function newComponent(type, gx, gy) {
   const def = DEFS[type];
   let count = 1;
-  // Check if a component with this name already exists. If so, try the next number.
   while (state.components.some(c => c.type === type && c.name === def.prefix + count)) {
     count++;
   }
@@ -324,11 +322,17 @@ function placeComponent(type, gx, gy) {
   refresh(); clearResults();
 }
 
+// CHANGE 2: Rotation now detaches wires connected to the rotated component
 function tryRotate(id) {
   const c = compById(id); if (!c) return; 
+  saveState(); 
   c.rotation = ((c.rotation || 0) + 90) % 360; 
-  saveState(); refresh(); clearResults(); 
-  setStatus("Rotated " + c.name + " to " + c.rotation + "\u00B0.", "ok");
+  // Remove wires connected to this component so they don't pass through the rotated body
+  const beforeCount = state.wires.length;
+  state.wires = state.wires.filter(w => !w.from.startsWith(c.id + ":") && !w.to.startsWith(c.id + ":"));
+  const detached = beforeCount - state.wires.length;
+  refresh(); clearResults(); 
+  setStatus("Rotated " + c.name + " to " + c.rotation + "\u00B0." + (detached > 0 ? " Detached " + detached + " wire(s)." : ""), "ok");
 }
 /* ==========================================
    JAVASCRIPT: 5. HISTORY (UNDO)
@@ -352,12 +356,10 @@ function undo() {
    JAVASCRIPT: 6. RENDERING (DRAWING THE UI)
    ========================================== */
 function render() {
-  // Apply Pan/Zoom matrix
   document.getElementById("viewport").setAttribute("transform", `translate(${state.view.x}, ${state.view.y}) scale(${state.view.zoom})`);
   
   wireLayer.innerHTML = ""; compLayer.innerHTML = ""; overlayLayer.innerHTML = "";
   
-  // 1. Draw Wires
   for (const w of state.wires) { 
     const a = terminalInfo(w.from), b = terminalInfo(w.to); if (!a || !b) continue; 
     const d = pathData(routeWire(a.pos, a.dir, b.pos, b.dir)); 
@@ -368,10 +370,8 @@ function render() {
     wireLayer.appendChild(g); 
   }
   
-  // 2. Draw Components
   for (const c of state.components) drawComponent(c); 
   
-  // 3. Draw Ghost Preview / Wire Draft
   drawOverlay();
 }
 
@@ -382,26 +382,24 @@ function drawComponent(c, isGhost = false, invalid = false) {
   if (isGhost) { g.setAttribute("class", "ghost" + (invalid ? " invalid" : "")); g.style.pointerEvents = "none"; } 
   else { g.setAttribute("class", isSelected("component", c.id) ? "component selected" : "component"); }
 
-  // Draw SVG shapes based on component type
   if (c.type === "resistor") { g.appendChild(svgEl("line", {x1:0,y1:0,x2:20,y2:0,class:"lead"})); g.appendChild(svgEl("line", {x1:60,y1:0,x2:80,y2:0,class:"lead"})); g.appendChild(svgEl("rect", {x:20,y:-13,width:40,height:26,rx:3,class:"sym-body"})); }
   else if (c.type === "vsource") { g.appendChild(svgEl("line", {x1:0,y1:0,x2:24,y2:0,class:"lead"})); g.appendChild(svgEl("line", {x1:56,y1:0,x2:80,y2:0,class:"lead"})); g.appendChild(svgEl("circle", {cx:40,cy:0,r:16,class:"sym-body"})); const minus = svgEl("text", {x:32,y:5,class:"sym-text","text-anchor":"middle"}); minus.textContent = "\u2212"; g.appendChild(minus); const plus = svgEl("text", {x:48,y:5,class:"sym-text","text-anchor":"middle"}); plus.textContent = "+"; g.appendChild(plus); }
   else if (c.type === "switch") { g.appendChild(svgEl("line", {x1:0,y1:0,x2:24,y2:0,class:"lead"})); g.appendChild(svgEl("line", {x1:56,y1:0,x2:80,y2:0,class:"lead"})); g.appendChild(svgEl("circle", {cx:24,cy:0,r:3,class:"sym-body"})); g.appendChild(svgEl("circle", {cx:56,cy:0,r:3,class:"sym-body"})); if (c.isClosed) { g.appendChild(svgEl("line", {x1:24,y1:0,x2:56,y2:0,class:"lead"})); } else { g.appendChild(svgEl("line", {x1:24,y1:0,x2:50,y2:-16,class:"lead"})); } }
   else if (c.type === "ammeter") { g.appendChild(svgEl("line", {x1:0,y1:0,x2:24,y2:0,class:"lead"})); g.appendChild(svgEl("line", {x1:56,y1:0,x2:80,y2:0,class:"lead"})); g.appendChild(svgEl("circle", {cx:40,cy:0,r:16,class:"sym-body"})); const aLabel = svgEl("text", {x:40,y:5,class:"sym-text","text-anchor":"middle"}); aLabel.textContent = "A"; g.appendChild(aLabel); const aMinus = svgEl("text", {x:12,y:-10,class:"comp-label","text-anchor":"middle"}); aMinus.textContent = "\u2212"; g.appendChild(aMinus); const aPlus = svgEl("text", {x:68,y:-10,class:"comp-label","text-anchor":"middle"}); aPlus.textContent = "+"; g.appendChild(aPlus); }
-  else if (c.type === "voltmeter") { g.appendChild(svgEl("line", {x1:0,y1:0,x2:24,y2:0,class:"lead"})); g.appendChild(svgEl("line", {x1:56,y1:0,x2:80,y2:0,class:"lead"})); g.appendChild(svgEl("circle", {cx:40,cy:0,r:16,class:"sym-body"})); const vLabel = svgEl("text", {x:40,y:5,class:"sym-text","text-anchor":"middle"}); vLabel.textContent = "V"; g.appendChild(vLabel); const vMinus = svgEl("text", {x:12,y:-10,class:"comp-label","text-anchor":"middle"}); vMinus.textContent = "\u2212"; g.appendChild(vMinus); const vPlus = svgEl("text", {x:68,y:-10,class:"comp-label","text-anchor":"middle"}); vPlus.textContent = "+"; g.appendChild(vPlus); }
+  // CHANGE 1: Voltmeter markers now + on left, - on right (matching DEFS)
+  else if (c.type === "voltmeter") { g.appendChild(svgEl("line", {x1:0,y1:0,x2:24,y2:0,class:"lead"})); g.appendChild(svgEl("line", {x1:56,y1:0,x2:80,y2:0,class:"lead"})); g.appendChild(svgEl("circle", {cx:40,cy:0,r:16,class:"sym-body"})); const vLabel = svgEl("text", {x:40,y:5,class:"sym-text","text-anchor":"middle"}); vLabel.textContent = "V"; g.appendChild(vLabel); const vPlus = svgEl("text", {x:12,y:-10,class:"comp-label","text-anchor":"middle"}); vPlus.textContent = "+"; g.appendChild(vPlus); const vMinus = svgEl("text", {x:68,y:-10,class:"comp-label","text-anchor":"middle"}); vMinus.textContent = "\u2212"; g.appendChild(vMinus); }
   else if (c.type === "ground") { g.appendChild(svgEl("line", {x1:0,y1:0,x2:0,y2:14,class:"lead"})); g.appendChild(svgEl("line", {x1:-17,y1:14,x2:17,y2:14,class:"lead"})); g.appendChild(svgEl("line", {x1:-11,y1:22,x2:11,y2:22,class:"lead"})); g.appendChild(svgEl("line", {x1:-5,y1:30,x2:5,y2:30,class:"lead"})); }
   
-  // Draw Labels (Only if not a ghost)
   if (!isGhost) {
     let labelText; 
-if (c.type === "ground") labelText = c.name; 
-else if (c.type === "resistor") labelText = c.name + " = " + fmtUnit(c.value, "\u03A9"); 
-else if (c.type === "switch") labelText = c.name + (c.isClosed ? " (Closed)" : " (Open)"); 
-else if (c.type === "ammeter" || c.type === "voltmeter") labelText = c.name + (c.lastReading ? " = " + c.lastReading : "");
-else labelText = c.name + " = " + fmtUnit(c.value, "V");
-    const lx = c.type=== "ground" ? 0 : 40; const ly = c.type === "ground" ? -12 : -26; const labelGroup = svgEl("g", { transform:"translate(" + lx + " " + ly + ") rotate(" + (-rot) + ")" }); const lbl = svgEl("text", { class:"comp-label","text-anchor":"middle" }); lbl.textContent = labelText; labelGroup.appendChild(lbl); g.appendChild(labelGroup);
+    if (c.type === "ground") labelText = c.name; 
+    else if (c.type === "resistor") labelText = c.name + " = " + fmtUnit(c.value, "\u03A9"); 
+    else if (c.type === "switch") labelText = c.name + (c.isClosed ? " (Closed)" : " (Open)"); 
+    else if (c.type === "ammeter" || c.type === "voltmeter") labelText = c.name + (c.lastReading ? " = " + c.lastReading : "");
+    else labelText = c.name + " = " + fmtUnit(c.value, "V");
+    const lx = c.type === "ground" ? 0 : 40; const ly = c.type === "ground" ? -12 : -26; const labelGroup = svgEl("g", { transform:"translate(" + lx + " " + ly + ") rotate(" + (-rot) + ")" }); const lbl = svgEl("text", { class:"comp-label","text-anchor":"middle" }); lbl.textContent = labelText; labelGroup.appendChild(lbl); g.appendChild(labelGroup);
   }
   
-  // Draw Terminals
   def.terminals.forEach((t, i) => { 
     const circle = svgEl("circle", { cx:t.dx*GRID, cy:t.dy*GRID, r:5, class:"terminal" }); 
     if (!isGhost) {
@@ -412,7 +410,6 @@ else labelText = c.name + " = " + fmtUnit(c.value, "V");
     g.appendChild(circle); 
   });
   
-  // Add event listeners and append to layer
   if (!isGhost) {
     g.addEventListener("click", ev => { ev.stopPropagation(); handleComponentClick(c.id); });
     g.addEventListener("contextmenu", ev => { ev.preventDefault(); ev.stopPropagation(); if (state.tool === "delete") return; state.selected = { kind:"component", id:c.id }; tryRotate(c.id); });
@@ -425,7 +422,6 @@ else labelText = c.name + " = " + fmtUnit(c.value, "V");
 function drawOverlay() {
   overlayLayer.innerHTML = ""; 
   
-  // Draw pending wire (if user clicked a terminal)
   if (state.pendingTerminal) { 
     const a = terminalInfo(state.pendingTerminal); 
     if (a) { 
@@ -436,7 +432,6 @@ function drawOverlay() {
     } 
   }
   
-  // Draw Ghost Preview (if user is placing a component)
   if (DEFS[state.tool] && state.mouse) {
     const gx = Math.round(state.mouse.x / GRID);
     const gy = Math.round(state.mouse.y / GRID);
@@ -636,14 +631,16 @@ function simulate() {
     if (c.type === "ground") { compsOut.push({ name:c.name, type:"Ground", value:"\u2014", current:"\u2014", note:"reference node (0 V)" }); continue; }
     if (c.type === "switch") { compsOut.push({ name:c.name, type:"Switch", value:c.isClosed ? "Closed" : "Open", current:c.isClosed ? "\u2014" : "0 A", note:c.isClosed ? "ideal short" : "ideal open" }); continue; }
     if (c.type === "ammeter") { const J = sourceCurrents.get(c.id) || 0; c.lastReading = fmtUnit(Math.abs(J), "A"); compsOut.push({ name:c.name, type:"Ammeter", value:"0 \u03A9", current: c.lastReading, note:"ideal ammeter (0 V source)" }); continue; }
+    // CHANGE 1: Voltmeter now has + on terminal 0 (left) and - on terminal 1 (right)
+    // Reading = V(+) - V(-) = voltage(term0) - voltage(term1)
     if (c.type === "voltmeter") {
-     const nNeg = nodeIdOf.get(c.id + ":0");
-     const nPos = nodeIdOf.get(c.id + ":1");
-     const vDiff = (voltage.get(nPos) || 0) - (voltage.get(nNeg) || 0);
-    c.lastReading = fmtUnit(vDiff, "V");
-    compsOut.push({ name:c.name, type:"Voltmeter", value:"\u221E \u03A9", current:"0 A", note:"V = " + fmtUnit(vDiff, "V") });
-    continue;
-}
+      const nPos = nodeIdOf.get(c.id + ":0");
+      const nNeg = nodeIdOf.get(c.id + ":1");
+      const vDiff = (voltage.get(nPos) || 0) - (voltage.get(nNeg) || 0);
+      c.lastReading = fmtUnit(vDiff, "V");
+      compsOut.push({ name:c.name, type:"Voltmeter", value:"\u221E \u03A9", current:"0 A", note:"V = " + fmtUnit(vDiff, "V") });
+      continue;
+    }
     if (c.type === "resistor") {
       const i = resistorCurrents.get(c.id); const p = i * i * c.value; const dirText = Math.abs(i) > 1e-12 ? (i > 0 ? " (a \u2192 b)" : " (b \u2192 a)") : "";
       const a = nodeIdOf.get(c.id + ":0"), b = nodeIdOf.get(c.id + ":1");
@@ -767,7 +764,7 @@ function loadExample() {
   const sw = newComponent("switch", 6, 4); 
   const r1 = newComponent("resistor", 10, 4); r1.value = 1000;
   const r2 = newComponent("resistor", 10, 9); r2.value = 1000;
-  const gnd = newComponent("ground", 2, 9);;
+  const gnd = newComponent("ground", 2, 9);
   addWire(v1.id + ":1", sw.id + ":0"); addWire(sw.id + ":1", r1.id + ":0"); addWire(r1.id + ":1", r2.id + ":1"); addWire(r2.id + ":0", gnd.id + ":0"); addWire(v1.id + ":0", gnd.id + ":0");
   state.selected = null; refresh();
   setStatus("Example loaded: 10 V source, Switch, two 1 kΩ resistors in series. Click the switch to close it and start the simulation.", "ok");
