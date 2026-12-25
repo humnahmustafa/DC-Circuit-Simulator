@@ -216,3 +216,19 @@ I tested the new features. The Ghost Preview works perfectly. The wires stay con
    - **Result:** ✅ Worked. `tryRotate()` now filters out every wire whose `from`/`to` starts with the rotated component's id. The status bar reports how many wires were detached. Undo restores them if needed.
 
 **Final Result:** Voltmeter polarity matches typical circuit drawing conventions, and rotating any component cleanly detaches its wires instead of dragging them through the symbol.
+# Phase 5: Node Names & Current Flow Fix
+
+## Prompt 1
+
+> "Update the existing DC circuit simulator. Do not rewrite from scratch. Make these two changes:
+>
+> 1. Add electrical node names on the canvas. Add a 'Show node names' checkbox in the toolbar, checked by default. After every render, compute the electrical nodes using Union-Find and draw a small badge 'N0', 'N1', … near each node, with the ground node marked 'N# · GND'. Place the badges so they never overlap component labels or each other. Try above the anchor first, then shift sideways and upward in steps, and fall back to the least-obstructed spot if everything collides. Anchor each badge on a real connection point (terminal or grid corner), never on a wire midpoint. Hide the badges when the checkbox is off or the workspace is empty.
+>
+> 2. Fix the current-flow animation. Right now the amber dots animate on every wire attached to a node, and the direction depends on the order the wire was drawn. Fix it so the animation only shows current on wires that actually carry it, and so the direction is always correct — from the higher-potential side to the lower-potential side for resistors, and out of the positive terminal for sources. Route the solved current through the actual wire graph, treating component-terminal currents as injections (+) and loads (−), and pairing them with shortest paths through the wire and closed-switch graph. Each wire gets a signed current so it can only animate in one net direction."
+
+## Conclusion
+Tthe node-name badges with collision avoidance and rewrote the current-flow routing so dots only appear on wires that carry current and always move in the correct direction. The flow direction no longer depends on the order the wires were drawn.
+
+## Action Taken
+
+I tested both changes. Node names appear on the canvas, ground is tagged, and the badges avoid component labels. In the series example and the bridge circuit, the amber dots move from the positive terminal through the resistors to ground, and unused branches stay still. Saved as the new working version.
