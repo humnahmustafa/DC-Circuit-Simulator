@@ -232,3 +232,11 @@ Tthe node-name badges with collision avoidance and rewrote the current-flow rout
 ## Action Taken
 
 I tested both changes. Node names appear on the canvas, ground is tagged, and the badges avoid component labels. In the series example and the bridge circuit, the amber dots move from the positive terminal through the resistors to ground, and unused branches stay still. Saved as the new working version.
+
+## Prompts and Iterations
+
+1. **Prompt:** "When I connect ground to the middle of a wire instead of a terminal, the simulator reports a floating node error. Add T-junction support: any endpoint (terminal or grid corner) that lies on a wire segment should be electrically connected to that wire. Use a ~1 px tolerance so clicking near the wire still counts. This must apply to both the solver's node builder and the node-name renderer."
+   - **Result:** ✅ Fixed. Ground wired to a wire midpoint now joins the same electrical node, no floating error.
+
+2. **Prompt:** "Add a 'Show readings' checkbox next to 'Show node names', checked by default. After a successful simulation, draw a green rounded bubble near each component showing its solved values: resistors get 'I=… A  V=… V', voltage sources and closed switches get 'I=… A'. Store the solved current and voltage on each component (c.lastI, c.lastV) inside simulate(). Bubbles must use the same collision-avoidance as node badges — try below the component, then right, left, and further down — and must not overlap component labels, node badges, or each other. Do not touch meters; they already show their reading in the label. When I edit a value, toggle a switch, delete a wire, or change anything, clear the bubbles immediately and redraw so stale readings vanish. They should reappear on the next Run Simulation."
+   - **Result:** ✅ Worked. Green bubbles appear next to components after Run Simulation, clear on any edit, and reappear on the next run. No overlap with node badges or component labels.
