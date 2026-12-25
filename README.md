@@ -1,6 +1,7 @@
 # DC-Circuit-Simulator
 
-🔗 **Live demo:** https://your-username.github.io/DC-Circuit-Simulator/
+🔗 **Live demo:** https://humnahmustafa.github.io/DC-Circuit-Simulator/
+
 
 ## Project Overview
 A plain HTML/CSS/JS DC circuit simulator based on nodal analysis (KCL), solving real G·V = I systems rather than using hardcoded results.
