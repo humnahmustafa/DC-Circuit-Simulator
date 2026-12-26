@@ -51,12 +51,6 @@ A plain HTML/CSS/JS DC circuit simulator based on nodal analysis (KCL), solving 
 - Rotation-aware component labels.
 - Wire detach on rotate so wires never pass through a rotated symbol.
 
-### Mobile support
-- One-finger drag to pan, two-finger pinch to zoom, tap to place/select/wire.
-- Larger invisible hit areas on terminals and grid dots.
-- Toolbar wraps; results panel stacks below the canvas.
-- Page pinch-zoom disabled so pinch controls the circuit.
-
 ## Deployment
 - Live via GitHub Pages; latest code is `index.html` and older versions are archived in `old/`.
 
