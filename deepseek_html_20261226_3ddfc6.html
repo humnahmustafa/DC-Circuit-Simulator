@@ -1,0 +1,1435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>DC Circuit Simulator</title>
+<style>
+  :root { --bg:#0b1220; --panel:#111c2e; --panel-2:#17243a; --border:#24344f; --text:#e2e8f0; --muted:#8b9ab3; --accent:#38bdf8; --wire:#cbd5e1; --ok:#4ade80; --err:#f87171; --warn:#fbbf24; --grid:#16233a; }
+  :root.light { --bg:#f8fafc; --panel:#ffffff; --panel-2:#f1f5f9; --border:#cbd5e1; --text:#1e293b; --muted:#64748b; --accent:#0284c7; --wire:#475569; --ok:#16a34a; --err:#dc2626; --warn:#d97706; --grid:#e2e8f0; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { display:flex; flex-direction:column; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); overflow: hidden; transition: background 0.3s, color 0.3s; }
+  header { display:flex; align-items:center; gap:10px; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--border); flex:0 0 auto; z-index: 10; }
+  header h1 { font-size:16px; margin:0; letter-spacing:.3px; white-space:nowrap; }
+  .spacer { flex:1; }
+  button { font:inherit; font-size:13px; padding:7px 12px; border-radius:8px; border:1px solid var(--border); background:var(--panel-2); color:var(--text); cursor:pointer; transition:background .15s, border-color .15s, color .15s; }
+  button:hover { background:var(--border); }
+  button.primary { background:#0e7490; border-color:#0891b2; font-weight:600; color: #fff;}
+  button.primary:hover { background:#0891b2; }
+  button.primary.running { background:#b91c1c; border-color:#dc2626; }
+  button.primary.running:hover { background:#dc2626; }
+  button.danger { background:#7f1d1d; border-color:#991b1b; color: #fff;}
+  button.danger:hover { background:#991b1b; }
+  .zoom-controls { display:flex; gap:4px; margin-right:8px; }
+  .zoom-controls button { padding: 7px 10px; }
+  .toolbar { display:flex; align-items:center; gap:8px; padding:8px 16px; background:var(--panel); border-bottom:1px solid var(--border); flex:0 0 auto; overflow-x:auto; z-index: 10; }
+  .toolbar-label { font-size:11px; text-transform:uppercase; letter-spacing:1.2px; color:var(--muted); margin-right:4px; white-space:nowrap; }
+  .tool { white-space:nowrap; padding:8px 14px; }
+  .tool.active { border-color:var(--accent); background:var(--accent); color:#fff; }
+  .props-bar { display:flex; align-items:center; gap:12px; padding:8px 16px; background:var(--panel-2); border-bottom:1px solid var(--border); flex:0 0 auto; min-height:48px; overflow-x:auto; z-index: 10; }
+  .props-bar .muted { color:var(--muted); font-size:12px; white-space:nowrap; }
+  .props-bar .prop-label { font-size:13px; color:var(--accent); font-weight:600; white-space:nowrap; }
+  .props-bar label { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.6px; white-space:nowrap; }
+  .props-bar input { font:inherit; font-size:13px; padding:5px 8px; border-radius:6px; border:1px solid var(--border); background:var(--panel); color:var(--text); width:110px; }
+  .props-bar input:focus { outline:2px solid var(--accent); outline-offset:-1px; }
+  .props-bar .unit { color:var(--muted); font-size:13px; white-space:nowrap; }
+  main { flex:1 1 auto; display:flex; min-height:0; position: relative; }
+  .workspace { flex:1 1 auto; overflow:hidden; background:var(--bg); min-width:0; position: relative; cursor: default; }
+  #svg { display:block; width: 100%; height: 100%; user-select:none; }
+  .lead { stroke:var(--wire); stroke-width:3; stroke-linecap:round; fill:none; }
+  .sym-body { fill:var(--panel); stroke:var(--accent); stroke-width:2.5; }
+  .sym-text { fill:var(--accent); font-size:15px; font-weight:700; font-family:system-ui, sans-serif; user-select: none;}
+  .comp-label { fill:var(--muted); font-size:12px; font-family:ui-monospace, "Cascadia Code", monospace; pointer-events:none; }
+  .terminal { fill:var(--panel); stroke:var(--accent); stroke-width:2; cursor:crosshair; }
+  .terminal:hover, .terminal.hot { fill:var(--accent); }
+  .terminal-pending { fill:none; stroke:var(--warn); stroke-width:2.5; pointer-events:none; }
+  .wire-line { fill:none; stroke:var(--wire); stroke-width:3; stroke-linecap:round; stroke-linejoin:round; pointer-events:none; }
+  .wire-line.selected { stroke:var(--accent); stroke-width:4.5; }
+  .wire-hit { fill:none; stroke:transparent; stroke-width:16; stroke-linecap:round; cursor:pointer; }
+  .wire-preview { fill:none; stroke:var(--warn); stroke-width:2; stroke-dasharray:7 5; pointer-events:none; }
+  .node-label-bg { fill:var(--panel); stroke:var(--accent); stroke-width:1.3; opacity:.97; pointer-events:none; }
+  .node-label-leader { fill:none; stroke:var(--accent); stroke-width:1.1; stroke-dasharray:3 3; opacity:.55; pointer-events:none; }
+  .node-label-text { fill:var(--accent); font-size:10.5px; font-weight:700; font-family:ui-monospace, "Cascadia Code", monospace; pointer-events:none; }
+  .value-bubble-bg { fill:var(--panel); stroke:var(--ok); stroke-width:1.3; opacity:.97; pointer-events:none; }
+  .value-bubble-text { fill:var(--ok); font-size:10.5px; font-weight:700; font-family:ui-monospace, "Cascadia Code", monospace; pointer-events:none; }
+  .value-stack-bg { fill:var(--panel); stroke:var(--ok); stroke-width:1.3; opacity:.97; pointer-events:none; }
+  .value-stack-line { stroke:var(--ok); stroke-width:0.8; opacity:.35; pointer-events:none; }
+  .value-stack-text { fill:var(--ok); font-size:10.5px; font-weight:700; font-family:ui-monospace, "Cascadia Code", monospace; pointer-events:none; }
+  .value-stack-leader { fill:none; stroke:var(--ok); stroke-width:1.1; stroke-dasharray:3 3; opacity:.55; pointer-events:none; }
+  .node-name-toggle { display:inline-flex; align-items:center; gap:7px; padding:0 8px; color:var(--muted); font-size:12px; white-space:nowrap; cursor:pointer; }
+  .node-name-toggle input { width:15px; height:15px; margin:0; accent-color:var(--accent); cursor:pointer; }
+  .toolbar-toggles { margin-left:auto; display:flex; align-items:center; gap:14px; }
+  .component.selected .sym-body { stroke:var(--warn); }
+  .component.selected .lead { stroke:var(--warn); }
+  .flow-dot { fill:#d97706; filter: drop-shadow(0 0 4px #d97706); pointer-events:none; }
+  .ghost { opacity: 0.5; pointer-events: none; }
+  .ghost.invalid .sym-body { stroke: var(--err); }
+  .ghost.invalid .lead { stroke: var(--err); }
+  .grid-dot { fill: var(--accent); opacity: 0.35; cursor: crosshair; }
+  .grid-dot:hover { opacity: 1; fill: var(--warn); }
+  aside.results-panel { flex:0 0 340px; background:var(--panel); border-left:1px solid var(--border); padding:12px; overflow-y:auto; z-index: 10;}
+  aside.results-panel h2 { font-size:11px; text-transform:uppercase; letter-spacing:1.2px; color:var(--muted); margin:0 0 8px; }
+  #results { font-size:12.5px; }
+  #results h3 { font-size:11px; text-transform:uppercase; letter-spacing:1px; color:var(--muted); margin:16px 0 6px; }
+  #results table { width:100%; border-collapse:collapse; font-family:ui-monospace, "Cascadia Code", monospace; font-size:11.5px; }
+  #results th { text-align:left; color:var(--muted); font-weight:600; padding:4px 6px; border-bottom:1px solid var(--border); font-size:10.5px; text-transform:uppercase; letter-spacing:.5px; }
+  #results td { padding:4px 6px; border-bottom:1px solid var(--border); vertical-align:top; }
+  #results td.num { color:var(--accent); white-space:nowrap; }
+  #results td.small { color:var(--muted); font-size:10.5px; }
+  .msg { border-radius:8px; padding:8px 10px; margin-bottom:8px; font-size:12px; line-height:1.5; }
+  .msg ul { margin:4px 0 0; padding-left:18px; }
+  .msg.ok { background:#052e1a; border:1px solid #166534; color:#86efac; }
+  .msg.warn { background:#331f04; border:1px solid #92400e; color:#fcd34d; }
+  .msg.error { background:#3a0d0d; border:1px solid #991b1b; color:#fca5a5; }
+  .tag { display:inline-block; background:var(--accent); color:#fff; border-radius:4px; padding:0 5px; font-size:9.5px; vertical-align:middle; }
+  .hint { color:var(--muted); font-size:12px; line-height:1.5; margin:0 0 10px; }
+  footer { flex:0 0 auto; padding:6px 16px; font-size:12px; background:var(--panel); border-top:1px solid var(--border); color:var(--muted); min-height:28px; z-index: 10;}
+  footer.ok { color:var(--ok); }
+  footer.error { color:var(--err); }
+</style>
+</head>
+<body>
+<header>
+  <h1>⚡ DC Circuit Simulator</h1>
+  <div class="spacer"></div>
+  <button id="themeBtn">🌙 Dark Mode</button>
+  <button id="stopBtn" class="danger" style="display:none;">✖ Stop Placement</button>
+  <div class="zoom-controls">
+    <button id="zoomInBtn">+</button>
+    <button id="zoomOutBtn">−</button>
+    <button id="resetViewBtn">Reset View</button>
+  </div>
+  <button id="undoBtn">↶ Undo</button>
+  <button id="exampleBtn">Load Example</button>
+  <button id="clearBtn" class="danger">Clear All</button>
+  <button id="saveBtn">💾 Save</button>
+  <button id="loadBtn">📂 Load</button>
+  <button id="runBtn" class="primary">▶ Run Simulation</button>
+</header>
+<div class="toolbar" id="toolButtons">
+  <span class="toolbar-label">Components</span>
+  <button class="tool active" data-tool="select">↖ Select / Pan</button>
+  <button class="tool" data-tool="wire">〰 Wire</button>
+  <button class="tool" data-tool="vsource" draggable="true">🔋 Voltage source</button>
+  <button class="tool" data-tool="resistor" draggable="true">▭ Resistor</button>
+  <button class="tool" data-tool="ground" draggable="true">⏚ Ground</button>
+  <button class="tool" data-tool="switch" draggable="true">⏻ Switch</button>
+  <button class="tool" data-tool="ammeter" draggable="true"> Ammeter</button>
+  <button class="tool" data-tool="voltmeter" draggable="true"> Voltmeter</button>
+  <button class="tool" data-tool="delete">🗑 Delete</button>
+  <div class="toolbar-toggles">
+    <label class="node-name-toggle" title="Show or hide electrical node names on the circuit canvas">
+      <input type="checkbox" id="nodeNamesToggle" checked>
+      <span>Show node names</span>
+    </label>
+    <label class="node-name-toggle" title="Show or hide voltage and current readings near each component">
+      <input type="checkbox" id="valuesToggle" checked>
+      <span>Show readings</span>
+    </label>
+  </div>
+</div>
+<div class="props-bar" id="props">
+  <span class="muted">Properties: click a component or wire to edit. Press <b>R</b> or right-click a component to rotate. Middle-drag or Space+drag to pan.</span>
+</div>
+<main>
+  <section class="workspace">
+    <svg id="svg" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <pattern id="gridPattern" width="40" height="40" patternUnits="userSpaceOnUse">
+          <path id="gridPath" d="M 40 0 L 0 0 0 40" fill="none" stroke="var(--grid)" stroke-width="1"/>
+        </pattern>
+      </defs>
+      <g id="viewport">
+        <rect id="gridBg" x="-10000" y="-10000" width="20000" height="20000" fill="url(#gridPattern)"/>
+        <g id="wireLayer"></g>
+        <g id="compLayer"></g>
+        <g id="nodeLayer"></g>
+        <g id="animLayer"></g>
+        <g id="gridDotLayer"></g>
+        <g id="overlayLayer"></g>
+      </g>
+    </svg>
+  </section>
+  <aside class="results-panel">
+    <h2>Simulation Results</h2>
+    <div id="results"><p class="hint">Press <b>Run Simulation</b> to solve the circuit.</p></div>
+  </aside>
+</main>
+<footer id="status">Ready.</footer>
+<script>
+"use strict";
+
+const GRID = 40, COLS = 30, ROWS = 20;
+const SVGNS = "http://www.w3.org/2000/svg";
+
+const DEFS = {
+  vsource: { label:"DC Voltage Source", prefix:"V", unit:"V", defaultValue:10, centerDx:1, centerDy:0, footprint:[{dx:0,dy:0},{dx:1,dy:0},{dx:2,dy:0}], terminals:[{ dx:0, dy:0, dir:{x:-1,y:0}, label:"\u2212" },{ dx:2, dy:0, dir:{x: 1,y:0}, label:"+" }] },
+  resistor: { label:"Resistor", prefix:"R", unit:"\u03A9", defaultValue:1000, centerDx:1, centerDy:0, footprint:[{dx:0,dy:0},{dx:1,dy:0},{dx:2,dy:0}], terminals:[{ dx:0, dy:0, dir:{x:-1,y:0}, label:"a" },{ dx:2, dy:0, dir:{x: 1,y:0}, label:"b" }] },
+  switch: { label:"Switch", prefix:"S", unit:"", defaultValue:null, centerDx:1, centerDy:0, footprint:[{dx:0,dy:0},{dx:1,dy:0},{dx:2,dy:0}], terminals:[{ dx:0, dy:0, dir:{x:-1,y:0}, label:"a" },{ dx:2, dy:0, dir:{x: 1,y:0}, label:"b" }] },
+  ground: { label:"Ground (0 V reference)", prefix:"GND", unit:"", defaultValue:null, centerDx:0, centerDy:0, footprint:[{dx:0,dy:0}], terminals:[ { dx:0, dy:0, dir:{x:0,y:-1}, label:"" } ] },
+  ammeter: { label:"Ammeter", prefix:"A", unit:"A", defaultValue:null, centerDx:1, centerDy:0, footprint:[{dx:0,dy:0},{dx:1,dy:0},{dx:2,dy:0}], terminals:[{ dx:0, dy:0, dir:{x:-1,y:0}, label:"-" },{ dx:2, dy:0, dir:{x: 1,y:0}, label:"+" }] },
+  voltmeter: { label:"Voltmeter", prefix:"VM", unit:"V", defaultValue:null, centerDx:1, centerDy:0, footprint:[{dx:0,dy:0},{dx:1,dy:0},{dx:2,dy:0}], terminals:[{ dx:0, dy:0, dir:{x:-1,y:0}, label:"+" },{ dx:2, dy:0, dir:{x: 1,y:0}, label:"\u2212" }] }
+};
+
+const state = { 
+  components:[], wires:[], nextCompId:1, nextWireId:1, 
+  counters:{ vsource:0, resistor:0, ground:0, switch:0 }, 
+  tool:"select", selected:null, pendingTerminal:null, mouse:null, lastResult:null, history:[],
+  view: { x: 0, y: 0, zoom: 1 },
+  isPanning: false,
+  panStart: { x: 0, y: 0, vx: 0, vy: 0 },
+  ghostRot: 0
+};
+
+let currentAnim = null;
+let isSpaceDown = false;
+
+function svgEl(tag, attrs) { const e = document.createElementNS(SVGNS, tag); if (attrs) for (const k in attrs) e.setAttribute(k, attrs[k]); return e; }
+function esc(s) { return String(s).replace(/[&<>"]/g, ch => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[ch])); }
+function compById(id) { return state.components.find(c => c.id === id); }
+function setStatus(msg, kind) { const el = document.getElementById("status"); el.textContent = msg; el.className = kind || ""; }
+function fmtUnit(value, unit, digits) {
+  digits = digits === undefined ? 4 : digits; if (!isFinite(value)) return "\u2014"; if (Math.abs(value) < 1e-12) return "0 " + unit;
+  const abs = Math.abs(value); const table = [[1e9,"G"],[1e6,"M"],[1e3,"k"],[1,""],[1e-3,"m"],[1e-6,"\u00B5"],[1e-9,"n"],[1e-12,"p"]];
+  for (const [factor, prefix] of table) { if (abs >= factor) { const v = value / factor; return Number(v.toFixed(digits)).toString() + " " + prefix + unit; } } return value.toExponential(2) + " " + unit;
+}
+function rotateOffset(x, y, angleDeg) { const a = ((angleDeg % 360) + 360) % 360; switch (a) { case 90: return { x:-y, y: x }; case 180: return { x:-x, y:-y }; case 270: return { x: y, y:-x }; default: return { x: x, y: y }; } }
+function svgPoint(evt) { 
+  const pt = svg.createSVGPoint(); pt.x = evt.clientX; pt.y = evt.clientY; 
+  return pt.matrixTransform(document.getElementById("viewport").getScreenCTM().inverse()); 
+}
+
+class UnionFind {
+  constructor() { this.parent = new Map(); }
+  makeSet(x) { if (!this.parent.has(x)) this.parent.set(x, x); }
+  has(x) { return this.parent.has(x); }
+  find(x) { let root = x; while (this.parent.get(root) !== root) root = this.parent.get(root); while (this.parent.get(x) !== root) { const next = this.parent.get(x); this.parent.set(x, root); x = next; } return root; }
+  union(a, b) { const ra = this.find(a), rb = this.find(b); if (ra !== rb) this.parent.set(ra, rb); }
+}
+
+function cornerKey(px, py) {
+  const gx = Math.round(px / GRID), gy = Math.round(py / GRID);
+  return "g:" + gx + "," + gy;
+}
+function cornerPixel(key) {
+  const parts = key.slice(2).split(",");
+  return { x: Number(parts[0]) * GRID, y: Number(parts[1]) * GRID };
+}
+function endpointPos(key) {
+  if (key.startsWith("g:")) return cornerPixel(key);
+  const info = terminalInfo(key);
+  return info ? info.pos : null;
+}
+function endpointLabel(key) {
+  if (key.startsWith("g:")) return "grid " + key.slice(2);
+  return terminalLabel(key);
+}
+function terminalInfo(key) {
+  const parts = key.split(":"); const comp = compById(parts[0]); if (!comp) return null; const def = DEFS[comp.type]; const t = def.terminals[Number(parts[1])]; if (!t) return null;
+  const cx = def.centerDx, cy = def.centerDy, rot = comp.rotation || 0; const pOff = rotateOffset(t.dx - cx, t.dy - cy, rot); const dOff = rotateOffset(t.dir.x, t.dir.y, rot);
+  return { pos:{ x:(comp.gx + pOff.x + cx) * GRID, y:(comp.gy + pOff.y + cy) * GRID }, dir: dOff };
+}
+function terminalLabel(key) { const parts = key.split(":"); const comp = compById(parts[0]); if (!comp) return key; const t = DEFS[comp.type].terminals[Number(parts[1])]; return t && t.label ? comp.name + "." + t.label : comp.name; }
+
+function pointOnSegment(p, a, b) {
+  const abx = b.x - a.x, aby = b.y - a.y;
+  const apx = p.x - a.x, apy = p.y - a.y;
+  const len = Math.hypot(abx, aby);
+  if (len < 1e-9) return false;
+  const cross = abx * apy - aby * apx;
+  if (Math.abs(cross) / len > 1.0) return false;
+  const dot = apx * abx + apy * aby;
+  if (dot < -1e-6) return false;
+  if (dot > abx * abx + aby * aby + 1e-6) return false;
+  return true;
+}
+
+function buildNodeTopology() {
+  const uf = new UnionFind();
+  const termKeys = [];
+  for (const c of state.components) {
+    DEFS[c.type].terminals.forEach((_, i) => {
+      const key = c.id + ":" + i;
+      uf.makeSet(key);
+      termKeys.push(key);
+    });
+  }
+  for (const w of state.wires) {
+    if (!uf.has(w.from)) { uf.makeSet(w.from); termKeys.push(w.from); }
+    if (!uf.has(w.to)) { uf.makeSet(w.to); termKeys.push(w.to); }
+    uf.union(w.from, w.to);
+  }
+  const grounds = state.components.filter(c => c.type === "ground");
+  for (let i = 1; i < grounds.length; i++) uf.union(grounds[0].id + ":0", grounds[i].id + ":0");
+  for (const c of state.components) {
+    DEFS[c.type].terminals.forEach((_, i) => {
+      const key = c.id + ":" + i;
+      const info = terminalInfo(key);
+      if (!info) return;
+      const ck = cornerKey(info.pos.x, info.pos.y);
+      if (uf.has(ck)) uf.union(key, ck);
+    });
+  }
+  for (const c of state.components) {
+    if (c.type === "switch" && c.isClosed) uf.union(c.id + ":0", c.id + ":1");
+  }
+
+  for (const w of state.wires) {
+    const a = endpointPos(w.from), b = endpointPos(w.to);
+    if (!a || !b) continue;
+    for (const key of termKeys) {
+      if (key === w.from || key === w.to) continue;
+      const p = endpointPos(key);
+      if (!p) continue;
+      if (pointOnSegment(p, a, b)) uf.union(key, w.from);
+    }
+  }
+
+  const nodeIdOf = new Map();
+  const nodeList = [];
+  const rootToNode = new Map();
+  for (const key of termKeys) {
+    const root = uf.find(key);
+    let node = rootToNode.get(root);
+    if (!node) {
+      node = { id:nodeList.length, terminals:[] };
+      rootToNode.set(root, node);
+      nodeList.push(node);
+    }
+    node.terminals.push(key);
+    nodeIdOf.set(key, node.id);
+  }
+  return { uf, termKeys, nodeIdOf, nodeList, grounds };
+}
+
+function componentLabelText(c) {
+  if (c.type === "ground") return c.name;
+  if (c.type === "resistor") return c.name + " = " + fmtUnit(c.value, "\u03A9");
+  if (c.type === "switch") return c.name + (c.isClosed ? " (Closed)" : " (Open)");
+  if (c.type === "ammeter" || c.type === "voltmeter") {
+    const t = document.getElementById("valuesToggle");
+    const showVal = t && t.checked;
+    return c.name + ((showVal && c.lastReading) ? " = " + c.lastReading : "");
+  }
+  return c.name + " = " + fmtUnit(c.value, "V");
+}
+
+function valueBubbleLines(c) {
+  if (c.type === "resistor") {
+    if (c.lastI === undefined || c.lastV === undefined) return null;
+    return [
+      "I=" + fmtUnit(Math.abs(c.lastI), "A"),
+      "V=" + fmtUnit(Math.abs(c.lastV), "V")
+    ];
+  }
+  if (c.type === "vsource") {
+    if (c.lastI === undefined) return null;
+    return ["I=" + fmtUnit(Math.abs(c.lastI), "A")];
+  }
+  if (c.type === "switch" && c.isClosed) {
+    if (c.lastI === undefined) return null;
+    return ["I=" + fmtUnit(Math.abs(c.lastI), "A")];
+  }
+  return null;
+}
+
+function componentLabelBounds(c) {
+  const rot = ((c.rotation || 0) % 360 + 360) % 360;
+  const ax = c.gx * GRID, ay = c.gy * GRID;
+  let anchorX, anchorY;
+  if (c.type === "ground") {
+    anchorX = ax;
+    anchorY = ay - 12;
+  } else {
+    const vertical = (rot === 90 || rot === 270);
+    const s = vertical ? -32 : -26;
+    anchorX = ax + 40;
+    anchorY = ay + s;
+  }
+  const width = Math.max(18, componentLabelText(c).length * 7.2);
+  return { left:anchorX - width / 2 - 3, right:anchorX + width / 2 + 3, top:anchorY - 12, bottom:anchorY + 5 };
+}
+
+function rectanglesOverlap(a, b, gap = 5) {
+  return a.left < b.right + gap && a.right + gap > b.left &&
+         a.top < b.bottom + gap && a.bottom + gap > b.top;
+}
+
+function expandRect(r, amount = 0) {
+  return {
+    left:r.left - amount, right:r.right + amount,
+    top:r.top - amount, bottom:r.bottom + amount
+  };
+}
+
+function segmentIntersectsRect(a, b, rect, padding = 3) {
+  const r = expandRect(rect, padding);
+  let t0 = 0, t1 = 1;
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const tests = [
+    [-dx, a.x - r.left],
+    [ dx, r.right - a.x],
+    [-dy, a.y - r.top],
+    [ dy, r.bottom - a.y]
+  ];
+  for (const [p, q] of tests) {
+    if (Math.abs(p) < 1e-9) {
+      if (q < 0) return false;
+    } else {
+      const t = q / p;
+      if (p < 0) {
+        if (t > t1) return false;
+        if (t > t0) t0 = t;
+      } else {
+        if (t < t0) return false;
+        if (t < t1) t1 = t;
+      }
+    }
+  }
+  return t0 <= t1;
+}
+
+function componentObstacleBounds(c) {
+  const ax = c.gx * GRID, ay = c.gy * GRID;
+  const rot = ((c.rotation || 0) % 360 + 360) % 360;
+  if (c.type === "ground") {
+    return {
+      left:ax - 22, right:ax + 22,
+      top:ay - 21, bottom:ay + 38
+    };
+  }
+  const local = [
+    {x:-7, y:-23}, {x:87, y:-23},
+    {x:87, y:23}, {x:-7, y:23}
+  ];
+  const angle = rot * Math.PI / 180;
+  const cos = Math.cos(angle), sin = Math.sin(angle);
+  const points = local.map(p => {
+    const dx = p.x - 40, dy = p.y;
+    return {
+      x:ax + 40 + dx * cos - dy * sin,
+      y:ay + dx * sin + dy * cos
+    };
+  });
+  const xs = points.map(p => p.x), ys = points.map(p => p.y);
+  return {
+    left:Math.min(...xs), right:Math.max(...xs),
+    top:Math.min(...ys), bottom:Math.max(...ys)
+  };
+}
+
+function drawNodeLabels() {
+  nodeLayer.innerHTML = "";
+  const nodesToggle = document.getElementById("nodeNamesToggle");
+  const valuesToggle = document.getElementById("valuesToggle");
+  const showNodes = nodesToggle && nodesToggle.checked;
+  const showValues = valuesToggle && valuesToggle.checked && state.lastResult && state.lastResult.ok;
+  if (state.components.length === 0) return;
+
+  const componentObstacles = state.components.map(c => ({
+    id:c.id,
+    rect:expandRect(componentObstacleBounds(c), 5)
+  }));
+  const wires = state.wires.map(w => ({
+    a:endpointPos(w.from),
+    b:endpointPos(w.to)
+  })).filter(w => w.a && w.b);
+  const placed = [];
+
+  function rectForCenter(x, y, width, height) {
+    return {
+      left:x - width / 2,
+      right:x + width / 2,
+      top:y - height / 2,
+      bottom:y + height / 2
+    };
+  }
+
+  function collisionStats(rect, opts = {}) {
+    const obstacles = componentObstacles.filter(item => item.id !== opts.ignoreComponentId);
+    const componentHits = obstacles.reduce((n, item) => n + (rectanglesOverlap(rect, item.rect, 3) ? 1 : 0), 0);
+    const placedHits = placed.reduce((n, other) => n + (rectanglesOverlap(rect, other, 3) ? 1 : 0), 0);
+    const wireHits = wires.reduce((n, w) => n + (segmentIntersectsRect(w.a, w.b, rect, 4) ? 1 : 0), 0);
+    return { componentHits, placedHits, wireHits, total:componentHits + placedHits + wireHits };
+  }
+
+  function annotationCandidates(anchor, width, height, options = {}) {
+    const out = [];
+    const directions = [
+      {x:0,y:0,rank:0},
+      {x:-1,y:0,rank:1}, {x:1,y:0,rank:2},
+      {x:0,y:-1,rank:3}, {x:0,y:1,rank:4},
+      {x:-1,y:-1,rank:5}, {x:1,y:-1,rank:6},
+      {x:-1,y:1,rank:7}, {x:1,y:1,rank:8}
+    ];
+    const maxRings = options.maxRings || 7;
+    for (let ring = 0; ring < maxRings; ring++) {
+      for (const d of directions) {
+        if (ring === 0 && d.rank !== 0) continue;
+        const stepX = width / 2 + 12 + ring * Math.max(15, width * 0.18);
+        const stepY = height + 8 + ring * 18;
+        const dx = d.x === 0 ? 0 : d.x * stepX * (d.y === 0 ? 1 : 0.78);
+        const dy = d.y === 0 ? 0 : d.y * stepY * (d.x === 0 ? 1 : 0.78);
+        out.push({
+          x:anchor.x + dx,
+          y:anchor.y + dy,
+          distance:Math.hypot(dx, dy),
+          rank:d.rank + ring * 9
+        });
+      }
+    }
+    return out;
+  }
+
+  function choosePlacement(anchor, width, height, options = {}) {
+    let best = null;
+    for (const candidate of annotationCandidates(anchor, width, height, options)) {
+      const rect = rectForCenter(candidate.x, candidate.y, width, height);
+      const collisions = collisionStats(rect, options);
+      const score = collisions.total * 100000 +
+        collisions.componentHits * 15000 + collisions.placedHits * 12000 +
+        collisions.wireHits * 8000 + candidate.distance + candidate.rank * 1.5;
+      if (!best || score < best.score) {
+        best = { ...candidate, rect, score, collisions };
+      }
+      if (collisions.total === 0) break;
+    }
+    return best;
+  }
+
+  function addLeader(anchor, placement, className = "node-label-leader") {
+    const distance = Math.hypot(placement.x - anchor.x, placement.y - anchor.y);
+    if (distance < 48) return;
+    const vx = placement.x - anchor.x;
+    const vy = placement.y - anchor.y;
+    const scale = Math.max(0, 1 - 12 / distance);
+    nodeLayer.appendChild(svgEl("line", {
+      x1:anchor.x, y1:anchor.y,
+      x2:anchor.x + vx * scale, y2:anchor.y + vy * scale,
+      class:className
+    }));
+  }
+
+  const componentLabels = state.components.map(c => {
+    const text = componentLabelText(c);
+    const rot = ((c.rotation || 0) % 360 + 360) % 360;
+    const ax = c.gx * GRID, ay = c.gy * GRID;
+    const baseline = c.type === "ground"
+      ? { x:ax, y:ay - 12 }
+      : { x:ax + 40, y:ay + ((rot === 90 || rot === 270) ? -32 : -26) };
+    const anchor = { x:baseline.x, y:baseline.y - 4 };
+    const width = Math.max(28, text.length * 7.2 + 8);
+    return { c, text, anchor, width, height:17 };
+  }).sort((a, b) => b.width - a.width);
+
+  for (const item of componentLabels) {
+    const placement = choosePlacement(item.anchor, item.width, item.height, {
+      ignoreComponentId:item.c.id,
+      maxRings:8
+    });
+    if (!placement) continue;
+    placed.push(placement.rect);
+    addLeader(item.anchor, placement);
+    const label = svgEl("text", {
+      x:placement.x,
+      y:placement.y + 4,
+      "text-anchor":"middle",
+      class:"comp-label"
+    });
+    label.textContent = item.text;
+    label.setAttribute("aria-label", item.text);
+    nodeLayer.appendChild(label);
+  }
+
+  if (showNodes) {
+    const topology = buildNodeTopology();
+    const solvedNodes = state.lastResult && state.lastResult.ok && Array.isArray(state.lastResult.nodes)
+      ? state.lastResult.nodes
+      : [];
+    const solvedByName = new Map(solvedNodes.map(node => [node.name, node]));
+    const groundId = topology.grounds.length
+      ? topology.nodeIdOf.get(topology.grounds[0].id + ":0")
+      : undefined;
+
+    for (const n of topology.nodeList) {
+      const anchors = [];
+      for (const key of n.terminals) {
+        const pos = endpointPos(key);
+        if (!pos) continue;
+        const componentId = key.startsWith("g:") ? null : key.split(":")[0];
+        const owner = componentId ? compById(componentId) : null;
+        const anchor = { x:pos.x, y:pos.y, isGroundTerminal:!!owner && owner.type === "ground" };
+        if (!anchors.some(p => Math.abs(p.x - anchor.x) < 0.5 && Math.abs(p.y - anchor.y) < 0.5)) {
+          anchors.push(anchor);
+        }
+      }
+      if (!anchors.length) continue;
+
+      const fallbackName = "N" + n.id;
+      const solvedNode = solvedByName.get(fallbackName);
+      const nodeName = solvedNode ? solvedNode.name : fallbackName;
+      const isGroundNode = solvedNode ? solvedNode.isGround : n.id === groundId;
+      if (isGroundNode) {
+        anchors.sort((a, b) => Number(b.isGroundTerminal) - Number(a.isGroundTerminal));
+      }
+      const label = nodeName + (isGroundNode ? " · GND" : "");
+      const width = Math.max(38, label.length * 6.6 + 14);
+      const height = 20;
+
+      let best = null;
+      const verticalGaps = [12, 24, 36, 50, 66, 84, 104, 126];
+      for (let anchorIndex = 0; anchorIndex < anchors.length; anchorIndex++) {
+        const anchor = anchors[anchorIndex];
+        for (const gap of verticalGaps) {
+          const candidate = { x:anchor.x, y:anchor.y - height / 2 - gap };
+          const rect = rectForCenter(candidate.x, candidate.y, width, height);
+          const collisions = collisionStats(rect);
+          const score = collisions.total * 100000 +
+            collisions.componentHits * 15000 +
+            collisions.placedHits * 12000 +
+            collisions.wireHits * 8000 +
+            gap + anchorIndex * 0.01 + (isGroundNode && !anchor.isGroundTerminal ? 500 : 0);
+          if (!best || score < best.score) {
+            best = { ...candidate, rect, score, collisions, anchor };
+          }
+          if (collisions.total === 0) break;
+        }
+      }
+      if (!best) continue;
+
+      placed.push(best.rect);
+      addLeader(best.anchor, best);
+
+      const g = svgEl("g", {
+        transform:"translate(" + best.x + " " + best.y + ")",
+        "aria-label":"Node " + label,
+        "data-node-name":nodeName
+      });
+      g.appendChild(svgEl("rect", {
+        x:-width/2, y:-height/2, width, height, rx:6, class:"node-label-bg"
+      }));
+      const textEl = svgEl("text", {
+        x:0, y:3.7, "text-anchor":"middle", class:"node-label-text"
+      });
+      textEl.textContent = label;
+      g.appendChild(textEl);
+      nodeLayer.appendChild(g);
+    }
+  }
+
+  if (showValues) {
+    const lineHeight = 14;
+    const padX = 7, padY = 5;
+
+    for (const c of state.components) {
+      const lines = valueBubbleLines(c);
+      if (!lines || lines.length === 0) continue;
+
+      const maxLineLen = Math.max(...lines.map(t => t.length));
+      const width = Math.max(54, maxLineLen * 6.5 + padX * 2);
+      const height = lines.length * lineHeight + padY * 2;
+
+      const def = DEFS[c.type];
+      const anchor = {
+        x:(c.gx + def.centerDx) * GRID,
+        y:(c.gy + def.centerDy) * GRID + 34
+      };
+
+      const placement = choosePlacement(anchor, width, height, { maxRings:9 });
+      if (!placement) continue;
+      placed.push(placement.rect);
+      addLeader(anchor, placement, "value-stack-leader");
+
+      const g = svgEl("g", {
+        transform:"translate(" + placement.x + " " + placement.y + ")",
+        "aria-label":"Readings for " + c.name
+      });
+      g.appendChild(svgEl("rect", {
+        x:-width/2, y:-height/2, width, height, rx:6, class:"value-stack-bg"
+      }));
+
+      for (let i = 0; i < lines.length - 1; i++) {
+        const y = -height/2 + padY + (i + 1) * lineHeight;
+        g.appendChild(svgEl("line", {
+          x1:-width/2 + 4, y1:y, x2:width/2 - 4, y2:y, class:"value-stack-line"
+        }));
+      }
+
+      for (let i = 0; i < lines.length; i++) {
+        const textEl = svgEl("text", {
+          x:0,
+          y:-height/2 + padY + i * lineHeight + lineHeight - 3,
+          "text-anchor":"middle",
+          class:"value-stack-text"
+        });
+        textEl.textContent = lines[i];
+        g.appendChild(textEl);
+      }
+      nodeLayer.appendChild(g);
+    }
+  }
+}
+
+function pathData(points) { return "M " + points.map(p => p.x + " " + p.y).join(" L "); }
+
+function newComponent(type, gx, gy) {
+  const def = DEFS[type];
+  let count = 1;
+  while (state.components.some(c => c.type === type && c.name === def.prefix + count)) count++;
+  state.counters[type] = count;
+  const c = { id: "c" + (state.nextCompId++), type, gx, gy, name: def.prefix + count, value: def.defaultValue, rotation: 0, isClosed: false };
+  state.components.push(c); 
+  return c;
+}
+
+function addWire(fromKey, toKey) { 
+  if (fromKey === toKey) return null; 
+  const exists = state.wires.some(w => (w.from===fromKey && w.to===toKey) || (w.from===toKey && w.to===fromKey)); 
+  if (exists) return null; 
+  const w = { id:"w" + (state.nextWireId++), from:fromKey, to:toKey };
+  state.wires.push(w); return w; 
+}
+
+function deleteComponent(id) { saveState(); state.components = state.components.filter(c => c.id !== id); state.wires = state.wires.filter(w => !w.from.startsWith(id + ":") && !w.to.startsWith(id + ":")); if (state.selected && state.selected.kind === "component" && state.selected.id === id) state.selected = null; state.pendingTerminal = null; refresh(); clearResults(); }
+function deleteWire(id) { saveState(); state.wires = state.wires.filter(w => w.id !== id); if (state.selected && state.selected.kind === "wire" && state.selected.id === id) state.selected = null; refresh(); clearResults(); }
+
+function placeComponent(type, gx, gy) {
+  saveState(); const c = newComponent(type, gx, gy); c.rotation = state.ghostRot;
+  state.selected = { kind:"component", id:c.id }; state.pendingTerminal = null;
+  refresh(); clearResults();
+}
+
+function tryRotate(id) {
+  const c = compById(id); if (!c) return; 
+  saveState(); c.rotation = ((c.rotation || 0) + 90) % 360; 
+  const beforeCount = state.wires.length;
+  state.wires = state.wires.filter(w => !w.from.startsWith(c.id + ":") && !w.to.startsWith(c.id + ":"));
+  const detached = beforeCount - state.wires.length;
+  refresh(); clearResults(); 
+  setStatus("Rotated " + c.name + " to " + c.rotation + "\u00B0." + (detached > 0 ? " Detached " + detached + " wire(s)." : ""), "ok");
+}
+
+const svg = document.getElementById("svg"), wireLayer = document.getElementById("wireLayer"), nodeLayer = document.getElementById("nodeLayer"), compLayer = document.getElementById("compLayer"), animLayer = document.getElementById("animLayer"), overlayLayer = document.getElementById("overlayLayer"), gridDotLayer = document.getElementById("gridDotLayer");
+function isSelected(kind, id) { return state.selected && state.selected.kind === kind && state.selected.id === id; }
+
+gridDotLayer.addEventListener("click", ev => {
+  const key = ev.target.dataset.key;
+  if (!key) return;
+  ev.stopPropagation();
+  handleEndpointClick(key);
+});
+
+function saveState() {
+  state.history.push(JSON.stringify({ components: state.components, wires: state.wires, nextCompId: state.nextCompId, nextWireId: state.nextWireId, counters: state.counters }));
+  if (state.history.length > 50) state.history.shift();
+}
+function undo() {
+  if (state.history.length === 0) { setStatus("Nothing to undo.", "warn"); return; }
+  const prev = JSON.parse(state.history.pop());
+  state.components = prev.components; state.wires = prev.wires; state.nextCompId = prev.nextCompId; state.nextWireId = prev.nextWireId; state.counters = prev.counters;
+  state.selected = null; state.pendingTerminal = null;
+  refresh(); clearResults(); setStatus("Undo successful.", "ok");
+}
+
+function render() {
+  document.getElementById("viewport").setAttribute("transform", `translate(${state.view.x}, ${state.view.y}) scale(${state.view.zoom})`);
+  wireLayer.innerHTML = ""; nodeLayer.innerHTML = ""; compLayer.innerHTML = ""; overlayLayer.innerHTML = ""; gridDotLayer.innerHTML = "";
+  for (const w of state.wires) { 
+    const a = endpointPos(w.from), b = endpointPos(w.to); if (!a || !b) continue; 
+    const d = pathData([a, b]);
+    const g = svgEl("g", { class:"wire" }); 
+    g.appendChild(svgEl("path", { d, class:"wire-hit" })); 
+    g.appendChild(svgEl("path", { d, class: isSelected("wire", w.id) ? "wire-line selected" : "wire-line" })); 
+    g.addEventListener("click", ev => { ev.stopPropagation(); handleWireClick(w.id); }); 
+    wireLayer.appendChild(g); 
+  }
+  for (const c of state.components) drawComponent(c); 
+  drawNodeLabels();
+  drawOverlay();
+  drawGridDots();
+}
+
+function drawGridDots() {
+  gridDotLayer.innerHTML = "";
+  if (state.tool !== "wire") return;
+  const rect = svg.getBoundingClientRect();
+  const minX = Math.floor(((0 - state.view.x) / state.view.zoom) / GRID) - 1;
+  const maxX = Math.ceil(((rect.width - state.view.x) / state.view.zoom) / GRID) + 1;
+  const minY = Math.floor(((0 - state.view.y) / state.view.zoom) / GRID) - 1;
+  const maxY = Math.ceil(((rect.height - state.view.y) / state.view.zoom) / GRID) + 1;
+  for (let gx = minX; gx <= maxX; gx++) {
+    for (let gy = minY; gy <= maxY; gy++) {
+      const px = gx * GRID, py = gy * GRID;
+      const key = "g:" + gx + "," + gy;
+      const dot = svgEl("circle", { cx: px, cy: py, r: 5, class: "grid-dot", "data-key": key });
+      gridDotLayer.appendChild(dot);
+    }
+  }
+}
+
+function drawComponent(c, isGhost = false, invalid = false) {
+  const def = DEFS[c.type]; const rot = c.rotation || 0; const ax = c.gx * GRID, ay = c.gy * GRID; const cx = def.centerDx * GRID, cy = def.centerDy * GRID;
+  const g = svgEl("g", { transform: `translate(${ax}, ${ay}) rotate(${rot}, ${cx}, ${cy})` });
+  if (isGhost) { g.setAttribute("class", "ghost" + (invalid ? " invalid" : "")); g.style.pointerEvents = "none"; } 
+  else { g.setAttribute("class", isSelected("component", c.id) ? "component selected" : "component"); }
+  if (c.type === "resistor") { g.appendChild(svgEl("line", {x1:0,y1:0,x2:20,y2:0,class:"lead"})); g.appendChild(svgEl("line", {x1:60,y1:0,x2:80,y2:0,class:"lead"})); g.appendChild(svgEl("rect", {x:20,y:-13,width:40,height:26,rx:3,class:"sym-body"})); }
+  else if (c.type === "vsource") { g.appendChild(svgEl("line", {x1:0,y1:0,x2:24,y2:0,class:"lead"})); g.appendChild(svgEl("line", {x1:56,y1:0,x2:80,y2:0,class:"lead"})); g.appendChild(svgEl("circle", {cx:40,cy:0,r:16,class:"sym-body"})); const minus = svgEl("text", {x:32,y:5,class:"sym-text","text-anchor":"middle"}); minus.textContent = "\u2212"; g.appendChild(minus); const plus = svgEl("text", {x:48,y:5,class:"sym-text","text-anchor":"middle"}); plus.textContent = "+"; g.appendChild(plus); }
+  else if (c.type === "switch") { g.appendChild(svgEl("line", {x1:0,y1:0,x2:24,y2:0,class:"lead"})); g.appendChild(svgEl("line", {x1:56,y1:0,x2:80,y2:0,class:"lead"})); g.appendChild(svgEl("circle", {cx:24,cy:0,r:3,class:"sym-body"})); g.appendChild(svgEl("circle", {cx:56,cy:0,r:3,class:"sym-body"})); if (c.isClosed) { g.appendChild(svgEl("line", {x1:24,y1:0,x2:56,y2:0,class:"lead"})); } else { g.appendChild(svgEl("line", {x1:24,y1:0,x2:50,y2:-16,class:"lead"})); } }
+  else if (c.type === "ammeter") { g.appendChild(svgEl("line", {x1:0,y1:0,x2:24,y2:0,class:"lead"})); g.appendChild(svgEl("line", {x1:56,y1:0,x2:80,y2:0,class:"lead"})); g.appendChild(svgEl("circle", {cx:40,cy:0,r:16,class:"sym-body"})); const aLabel = svgEl("text", {x:40,y:5,class:"sym-text","text-anchor":"middle"}); aLabel.textContent = "A"; g.appendChild(aLabel); const aMinus = svgEl("text", {x:12,y:-10,class:"comp-label","text-anchor":"middle"}); aMinus.textContent = "\u2212"; g.appendChild(aMinus); const aPlus = svgEl("text", {x:68,y:-10,class:"comp-label","text-anchor":"middle"}); aPlus.textContent = "+"; g.appendChild(aPlus); }
+  else if (c.type === "voltmeter") { g.appendChild(svgEl("line", {x1:0,y1:0,x2:24,y2:0,class:"lead"})); g.appendChild(svgEl("line", {x1:56,y1:0,x2:80,y2:0,class:"lead"})); g.appendChild(svgEl("circle", {cx:40,cy:0,r:16,class:"sym-body"})); const vLabel = svgEl("text", {x:40,y:5,class:"sym-text","text-anchor":"middle"}); vLabel.textContent = "V"; g.appendChild(vLabel); const vPlus = svgEl("text", {x:12,y:-10,class:"comp-label","text-anchor":"middle"}); vPlus.textContent = "+"; g.appendChild(vPlus); const vMinus = svgEl("text", {x:68,y:-10,class:"comp-label","text-anchor":"middle"}); vMinus.textContent = "\u2212"; g.appendChild(vMinus); }
+  else if (c.type === "ground") { g.appendChild(svgEl("line", {x1:0,y1:0,x2:0,y2:14,class:"lead"})); g.appendChild(svgEl("line", {x1:-17,y1:14,x2:17,y2:14,class:"lead"})); g.appendChild(svgEl("line", {x1:-11,y1:22,x2:11,y2:22,class:"lead"})); g.appendChild(svgEl("line", {x1:-5,y1:30,x2:5,y2:30,class:"lead"})); }
+  def.terminals.forEach((t, i) => { 
+    const circle = svgEl("circle", { cx:t.dx*GRID, cy:t.dy*GRID, r:5, class:"terminal" }); 
+    if (!isGhost) {
+      circle.addEventListener("click", ev => { if (state.tool === "delete") return; ev.stopPropagation(); handleEndpointClick(c.id + ":" + i); }); 
+      circle.addEventListener("mouseenter", () => circle.classList.add("hot")); 
+      circle.addEventListener("mouseleave", () => circle.classList.remove("hot")); 
+    }
+    g.appendChild(circle); 
+  });
+  if (!isGhost) {
+    g.addEventListener("click", ev => { ev.stopPropagation(); handleComponentClick(c.id); });
+    g.addEventListener("contextmenu", ev => { ev.preventDefault(); ev.stopPropagation(); if (state.tool === "delete") return; state.selected = { kind:"component", id:c.id }; tryRotate(c.id); });
+    compLayer.appendChild(g);
+  } else {
+    overlayLayer.appendChild(g);
+  }
+}
+
+function drawOverlay() {
+  overlayLayer.innerHTML = ""; 
+  if (state.pendingTerminal) { 
+    const a = endpointPos(state.pendingTerminal); 
+    if (a) { 
+      overlayLayer.appendChild(svgEl("circle", { cx:a.x, cy:a.y, r:8, class:"terminal-pending" })); 
+      if (state.mouse) { 
+        overlayLayer.appendChild(svgEl("path", { d: "M " + a.x + " " + a.y + " L " + state.mouse.x + " " + state.mouse.y, class:"wire-preview" })); 
+      } 
+    } 
+  }
+  if (DEFS[state.tool] && state.mouse) {
+    const gx = Math.round(state.mouse.x / GRID);
+    const gy = Math.round(state.mouse.y / GRID);
+    const testC = { type: state.tool, gx: gx, gy: gy, rotation: state.ghostRot, isClosed: false };
+    drawComponent(testC, true, false);
+  }
+}
+
+function refresh() { render(); renderProps(); }
+
+function handleEndpointClick(key) {
+  if (state.pendingTerminal === null) { 
+    state.pendingTerminal = key; 
+    state.mouse = null; 
+    setStatus("Wire started at " + endpointLabel(key) + ". Click another terminal or grid dot."); 
+    document.getElementById("stopBtn").style.display = "inline-block";
+    render(); 
+    return; 
+  }
+  if (state.pendingTerminal === key) { state.pendingTerminal = null; setStatus("Wire cancelled."); render(); return; }
+  saveState(); 
+  const created = addWire(state.pendingTerminal, key);
+  const fromLabel = endpointLabel(state.pendingTerminal); const toLabel = endpointLabel(key);
+  state.pendingTerminal = null;
+  if (created) setStatus("Connected " + fromLabel + " to " + toLabel + ".", "ok"); 
+  else setStatus("Already connected.", "error"); 
+  refresh(); clearResults();
+}
+
+function handleComponentClick(id) {
+  if (state.tool === "delete") { const c = compById(id); deleteComponent(id); setStatus("Deleted " + (c ? c.name : "component") + ".", "ok"); return; }
+  const c = compById(id); 
+  if (c && c.type === "switch") { 
+    saveState(); c.isClosed = !c.isClosed; state.selected = { kind:"component", id }; refresh(); 
+    if (c.isClosed) {
+      const res = simulate();
+      state.lastResult = res;
+      if (res.ok) { startCurrentAnimation(res); renderResults(res); render(); setStatus("Switch " + c.name + " is CLOSED. Simulation running.", "ok"); }
+      else { renderResults(res); render(); setStatus("Switch " + c.name + " is CLOSED, but circuit has errors.", "warn"); }
+    } else { clearResults(); setStatus("Switch " + c.name + " is OPEN. Simulation stopped.", "ok"); }
+    return; 
+  }
+  state.pendingTerminal = null; state.selected = { kind:"component", id }; refresh();
+}
+function handleWireClick(id) { if (state.tool === "delete") { deleteWire(id); setStatus("Wire deleted.", "ok"); return; } state.pendingTerminal = null; state.selected = { kind:"wire", id }; refresh(); }
+
+function renderProps() {
+  const box = document.getElementById("props"); const sel = state.selected;
+  if (!sel) { box.innerHTML = '<span class="muted">Properties: click a component or wire to edit. Press <b>R</b> or right-click a component to rotate. Middle-drag or Space+drag to pan.</span>'; return; }
+  if (sel.kind === "wire") { const w = state.wires.find(x => x.id === sel.id); if (!w) { box.innerHTML = ""; return; } box.innerHTML = '<span class="prop-label">Wire ' + esc(w.id.toUpperCase()) + '</span><span class="muted">' + esc(endpointLabel(w.from)) + ' &rarr; ' + esc(endpointLabel(w.to)) + '</span><button class="danger" id="delBtn">Delete wire</button>'; document.getElementById("delBtn").onclick = () => deleteWire(w.id); return; }
+  const c = compById(sel.id); if (!c) { box.innerHTML = ""; return; } const def = DEFS[c.type];
+  let html = '<span class="prop-label">' + esc(c.name) + ' <span class="muted">(' + esc(def.label) + ')</span></span>';
+  if (c.type === "ground") { html += '<span class="muted">Ground reference node (0 V)</span>'; }
+  else if (c.type === "switch") { html += '<span class="muted">Status: ' + (c.isClosed ? 'Closed' : 'Open') + '</span>'; }
+  else if (c.type === "ammeter" || c.type === "voltmeter") { html += '<span class="muted">Meter (reading shown above symbol)</span>'; }
+  else { const inputLabel = c.type === "resistor" ? "Resistance" : "Voltage"; const step = c.type === "resistor" ? "100" : "1"; const min = c.type === "resistor" ? ' min="1"' : ""; html += '<label>' + inputLabel + '</label><input type="number" id="valueInput" value="' + c.value + '" step="' + step + '"' + min + '><span class="unit">' + def.unit + '</span>'; }
+  html += '<span class="muted">Rotation: ' + (c.rotation || 0) + '\u00B0</span><button id="rotBtn">↻ Rotate (R)</button><button class="danger" id="delBtn">Delete component</button>';
+  box.innerHTML = html;
+  const input = document.getElementById("valueInput");
+  if (input) { input.addEventListener("input", () => { const v = parseFloat(input.value); const valid = isFinite(v) && (c.type !== "resistor" || v > 0); if (valid) { c.value = v; clearResults(); render(); } }); }
+  document.getElementById("rotBtn").onclick = () => tryRotate(c.id); document.getElementById("delBtn").onclick = () => deleteComponent(c.id);
+}
+
+function solveLinearSystem(A, b) {
+  const n = A.length; if (n === 0) return []; const M = A.map((row, i) => row.concat([b[i]]));
+  for (let col = 0; col < n; col++) {
+    let pivot = col; for (let r = col + 1; r < n; r++) if (Math.abs(M[r][col]) > Math.abs(M[pivot][col])) pivot = r;
+    if (Math.abs(M[pivot][col]) < 1e-12) return null;
+    const tmp = M[col]; M[col] = M[pivot]; M[pivot] = tmp;
+    for (let r = 0; r < n; r++) { if (r === col) continue; const factor = M[r][col] / M[col][col]; if (factor === 0) continue; for (let k = col; k <= n; k++) M[r][k] -= factor * M[col][k]; }
+  }
+  const x = new Array(n); for (let i = 0; i < n; i++) x[i] = M[i][n] / M[i][i]; return x;
+}
+
+function simulate() {
+  const errors = [], warnings = [];
+  if (state.components.length === 0) return { ok:false, errors:["The workspace is empty. Add a voltage source, two resistors and a ground."], warnings:[] };
+  const grounds = state.components.filter(c => c.type === "ground");
+  const sources = state.components.filter(c => c.type === "vsource");
+  const ammeters = state.components.filter(c => c.type === "ammeter");
+  const resistors = state.components.filter(c => c.type === "resistor");
+  if (grounds.length === 0) errors.push("No ground found — a 0 V reference is required.");
+  if (sources.length === 0) errors.push("No DC voltage source found.");
+  for (const c of state.components) {
+    if (c.type === "resistor" && (!isFinite(c.value) || c.value <= 0)) errors.push(c.name + ": resistance must be a positive number.");
+    if (c.type === "vsource" && !isFinite(c.value)) errors.push(c.name + ": voltage must be a number.");
+  }
+  const switches = state.components.filter(c => c.type === "switch");
+  if (switches.length > 0 && switches.every(s => !s.isClosed)) errors.push("All switches are OPEN — the circuit is incomplete and cannot run.");
+  if (errors.length) return { ok:false, errors, warnings };
+
+  const topology = buildNodeTopology();
+  const uf = topology.uf, termKeys = topology.termKeys;
+  const nodeIdOf = topology.nodeIdOf, nodeList = topology.nodeList;
+  const gndId = nodeIdOf.get(grounds[0].id + ":0");
+  for (const s of sources) { if (nodeIdOf.get(s.id + ":0") === nodeIdOf.get(s.id + ":1")) errors.push(s.name + ": both terminals on the same node — source shorted."); }
+  if (errors.length) return { ok:false, errors, warnings };
+
+  const adjacency = new Map(); nodeList.forEach(n => adjacency.set(n.id, new Set()));
+  for (const c of state.components) { if (DEFS[c.type].terminals.length !== 2) continue; const a = nodeIdOf.get(c.id + ":0"), b = nodeIdOf.get(c.id + ":1"); if (a === b) continue; adjacency.get(a).add(b); adjacency.get(b).add(a); }
+  const reachable = new Set([gndId]), q = [gndId];
+  while (q.length) { const cur = q.shift(); for (const nb of adjacency.get(cur)) if (!reachable.has(nb)) { reachable.add(nb); q.push(nb); } }
+  const floating = nodeList.filter(n => !reachable.has(n.id));
+  if (floating.length) errors.push("Floating node(s) — not connected to ground: " + floating.map(n => "N" + n.id + " (" + n.terminals.map(endpointLabel).join(", ") + ")").join("; ") + ". Add the missing wires.");
+  for (const n of nodeList) { if (n.terminals.length === 1 && n.id !== gndId) warnings.push(endpointLabel(n.terminals[0]) + " is floating node."); }
+  if (errors.length) return { ok:false, errors, warnings };
+
+  const unknowns = nodeList.filter(n => n.id !== gndId); const rowOf = new Map(); unknowns.forEach((n, i) => rowOf.set(n.id, i));
+  const nU = unknowns.length, nS = sources.length, nA = ammeters.length, size = nU + nS + nA;
+  const A = Array.from({ length:size }, () => new Array(size).fill(0)); const z = new Array(size).fill(0);
+
+  for (const r of resistors) {
+    const a = nodeIdOf.get(r.id + ":0"), b = nodeIdOf.get(r.id + ":1");
+    if (a === b) { warnings.push(r.name + " is short-circuited."); continue; }
+    const g = 1 / r.value, ia = rowOf.get(a), ib = rowOf.get(b);
+    if (ia !== undefined) A[ia][ia] += g; if (ib !== undefined) A[ib][ib] += g;
+    if (ia !== undefined && ib !== undefined) { A[ia][ib] -= g; A[ib][ia] -= g; }
+  }
+  sources.forEach((s, k) => {
+    const nNeg = nodeIdOf.get(s.id + ":0"), nPos = nodeIdOf.get(s.id + ":1"); const row = nU + k;
+    const ip = rowOf.get(nPos), ineg = rowOf.get(nNeg);
+    if (ip !== undefined) { A[ip][row] += 1; A[row][ip] += 1; }
+    if (ineg !== undefined) { A[ineg][row] -= 1; A[row][ineg] -= 1; }
+    z[row] = s.value;
+  });
+  ammeters.forEach((a, k) => {
+    const nNeg = nodeIdOf.get(a.id + ":0"), nPos = nodeIdOf.get(a.id + ":1"); const row = nU + nS + k;
+    const ip = rowOf.get(nPos), ineg = rowOf.get(nNeg);
+    if (ip !== undefined) { A[ip][row] += 1; A[row][ip] += 1; }
+    if (ineg !== undefined) { A[ineg][row] -= 1; A[row][ineg] -= 1; }
+    z[row] = 0;
+  });
+
+  const solution = solveLinearSystem(A, z);
+  if (!solution) return { ok:false, errors:["Equations unsolvable — likely two ideal sources in parallel or a shorted source."], warnings };
+
+  const voltage = new Map(); for (const n of nodeList) voltage.set(n.id, n.id === gndId ? 0 : solution[rowOf.get(n.id)]);
+  const nodesOut = nodeList.map(n => ({ name:"N" + n.id, isGround:n.id === gndId, voltage:voltage.get(n.id), terminals:n.terminals.map(endpointLabel) }));
+
+  const resistorCurrents = new Map(); const sourceCurrents = new Map();
+  for (const r of resistors) { const a = nodeIdOf.get(r.id + ":0"), b = nodeIdOf.get(r.id + ":1"); resistorCurrents.set(r.id, (voltage.get(a) - voltage.get(b)) / r.value); }
+  sources.forEach((s, k) => { sourceCurrents.set(s.id, solution[nU + k]); });
+  ammeters.forEach((a, k) => { sourceCurrents.set(a.id, solution[nU + nS + k]); });
+
+  const compsOut = [];
+  for (const c of state.components) {
+    if (c.type === "ground") { compsOut.push({ name:c.name, type:"Ground", value:"\u2014", current:"\u2014", note:"reference node (0 V)" }); continue; }
+    if (c.type === "switch") { compsOut.push({ name:c.name, type:"Switch", value:c.isClosed ? "Closed" : "Open", current:c.isClosed ? "\u2014" : "0 A", note:c.isClosed ? "ideal short" : "ideal open" }); continue; }
+    if (c.type === "ammeter") { const J = sourceCurrents.get(c.id) || 0; c.lastReading = fmtUnit(Math.abs(J), "A"); compsOut.push({ name:c.name, type:"Ammeter", value:"0 \u03A9", current: c.lastReading, note:"ideal ammeter (0 V source)" }); continue; }
+    if (c.type === "voltmeter") {
+      const nPos = nodeIdOf.get(c.id + ":0");
+      const nNeg = nodeIdOf.get(c.id + ":1");
+      const vDiff = (voltage.get(nPos) || 0) - (voltage.get(nNeg) || 0);
+      c.lastReading = fmtUnit(vDiff, "V");
+      compsOut.push({ name:c.name, type:"Voltmeter", value:"\u221E \u03A9", current:"0 A", note:"V = " + fmtUnit(vDiff, "V") });
+      continue;
+    }
+    if (c.type === "resistor") {
+      const i = resistorCurrents.get(c.id); const p = i * i * c.value; const dirText = Math.abs(i) > 1e-12 ? (i > 0 ? " (a \u2192 b)" : " (b \u2192 a)") : "";
+      const a = nodeIdOf.get(c.id + ":0"), b = nodeIdOf.get(c.id + ":1");
+      const vDiff = voltage.get(a) - voltage.get(b);
+      c.lastI = i;
+      c.lastV = vDiff;
+      compsOut.push({ name:c.name, type:"Resistor", value:fmtUnit(c.value, "\u03A9"), current:fmtUnit(Math.abs(i), "A") + dirText, note:"\u0394V = " + fmtUnit(Math.abs(vDiff), "V") + ", P = " + fmtUnit(p, "W") }); continue;
+    }
+    if (c.type === "vsource") {
+      const J = sourceCurrents.get(c.id); const iOut = -J; const dirText = Math.abs(iOut) > 1e-12 ? (iOut > 0 ? " (out of +)" : " (into +)") : "";
+      c.lastI = iOut;
+      c.lastV = c.value;
+      compsOut.push({ name:c.name, type:"DC source", value:fmtUnit(c.value, "V"), current:fmtUnit(Math.abs(iOut), "A") + dirText, note:"P = " + fmtUnit(c.value * iOut, "W") });
+    }
+  }
+
+  const endpointToNodeId = new Map();
+  for (const [key, nodeId] of nodeIdOf.entries()) endpointToNodeId.set(key, nodeId);
+  for (const w of state.wires) {
+    if (!endpointToNodeId.has(w.from)) {
+      const root = uf.find(w.from);
+      if (nodeIdOf.has(root)) endpointToNodeId.set(w.from, nodeIdOf.get(root));
+    }
+    if (!endpointToNodeId.has(w.to)) {
+      const root = uf.find(w.to);
+      if (nodeIdOf.has(root)) endpointToNodeId.set(w.to, nodeIdOf.get(root));
+    }
+  }
+
+  const res = {
+    ok: true,
+    errors,
+    warnings,
+    nodes: nodesOut,
+    components: compsOut,
+    rawCurrents: { resistors: resistorCurrents, sources: sourceCurrents },
+    endpointToNodeId
+  };
+
+  if (state.components.some(c => c.type === "switch" && c.isClosed)) {
+    const routed = routeCurrentsThroughWires(res);
+    for (const c of state.components) {
+      if (c.type === "switch" && c.isClosed) {
+        c.lastI = routed.switchCurrents.get(c.id) || 0;
+      }
+    }
+  }
+
+  return res;
+}
+
+function currentOutOfTerminal(compId, termIndex, rawCurrents) {
+  const c = compById(compId);
+  if (!c) return 0;
+  if (c.type === "resistor") {
+    const i = rawCurrents.resistors.get(compId) || 0;
+    return termIndex === 0 ? -i : i;
+  }
+  if (c.type === "vsource" || c.type === "ammeter") {
+    const J = rawCurrents.sources.get(compId) || 0;
+    return termIndex === 0 ? J : -J;
+  }
+  return 0;
+}
+
+function routeCurrentsThroughWires(res) {
+  const endpointToNodeId = res.endpointToNodeId || new Map();
+  const rawCurrents = res.rawCurrents;
+  const adjacency = new Map();
+  const edges = [];
+
+  const addNode = key => { if (!adjacency.has(key)) adjacency.set(key, []); };
+
+  const addEdge = (id, type, from, to) => {
+    if (!endpointToNodeId.has(from) || !endpointToNodeId.has(to)) return;
+    if (endpointToNodeId.get(from) !== endpointToNodeId.get(to)) return;
+    const edge = { id, type, from, to };
+    edges.push(edge);
+    addNode(from);
+    addNode(to);
+    adjacency.get(from).push({ edge, to, forward: true });
+    adjacency.get(to).push({ edge, to: from, forward: false });
+  };
+
+  for (const w of state.wires) addEdge(w.id, "wire", w.from, w.to);
+
+  for (const c of state.components) {
+    if (c.type === "switch" && c.isClosed) {
+      addEdge(c.id, "switch", c.id + ":0", c.id + ":1");
+    }
+  }
+
+  // Join terminals to grid corners that share the same electrical node.
+  for (const c of state.components) {
+    const terminals = DEFS[c.type].terminals;
+    terminals.forEach((_, index) => {
+      const terminalKey = c.id + ":" + index;
+      const info = terminalInfo(terminalKey);
+      if (!info) return;
+      const gridKey = cornerKey(info.pos.x, info.pos.y);
+      if (endpointToNodeId.has(terminalKey) && endpointToNodeId.has(gridKey) &&
+          endpointToNodeId.get(terminalKey) === endpointToNodeId.get(gridKey)) {
+        addEdge("join:" + terminalKey, "join", terminalKey, gridKey);
+      }
+    });
+  }
+
+  const suppliesByNode = new Map();
+  const demandsByNode = new Map();
+  const addTerminalFlow = (nodeMap, nodeId, key, amount) => {
+    if (Math.abs(amount) <= 1e-12) return;
+    if (!nodeMap.has(nodeId)) nodeMap.set(nodeId, []);
+    nodeMap.get(nodeId).push({ key, remaining: amount });
+  };
+
+  for (const c of state.components) {
+    DEFS[c.type].terminals.forEach((_, index) => {
+      const key = c.id + ":" + index;
+      const nodeId = endpointToNodeId.get(key);
+      if (nodeId === undefined) return;
+      const terminalFlow = currentOutOfTerminal(c.id, index, rawCurrents);
+      if (terminalFlow > 1e-12) addTerminalFlow(suppliesByNode, nodeId, key, terminalFlow);
+      else if (terminalFlow < -1e-12) addTerminalFlow(demandsByNode, nodeId, key, -terminalFlow);
+    });
+  }
+
+  const findPath = (start, target, nodeId) => {
+    if (start === target) return [];
+    const queue = [start];
+    const previous = new Map([[start, null]]);
+
+    for (let head = 0; head < queue.length; head++) {
+      const current = queue[head];
+      for (const link of adjacency.get(current) || []) {
+        if (endpointToNodeId.get(link.to) !== nodeId || previous.has(link.to)) continue;
+        previous.set(link.to, { from: current, edge: link.edge, forward: link.forward });
+        if (link.to === target) {
+          const path = [];
+          let cursor = target;
+          while (cursor !== start) {
+            const step = previous.get(cursor);
+            path.push({ edge: step.edge, forward: step.forward });
+            cursor = step.from;
+          }
+          path.reverse();
+          return path;
+        }
+        queue.push(link.to);
+      }
+    }
+    return null;
+  };
+
+  const wireCurrents = new Map();
+  const switchCurrents = new Map();
+
+  const nodeIds = new Set([...suppliesByNode.keys(), ...demandsByNode.keys()]);
+  for (const nodeId of nodeIds) {
+    const supplies = suppliesByNode.get(nodeId) || [];
+    const demands = demandsByNode.get(nodeId) || [];
+
+    while (true) {
+      let best = null;
+      for (let si = 0; si < supplies.length; si++) {
+        if (supplies[si].remaining <= 1e-12) continue;
+        for (let di = 0; di < demands.length; di++) {
+          if (demands[di].remaining <= 1e-12) continue;
+          const path = findPath(supplies[si].key, demands[di].key, nodeId);
+          if (path === null) continue;
+          if (!best || path.length < best.path.length) best = { si, di, path };
+          if (path.length === 0) break;
+        }
+        if (best && best.path.length === 0) break;
+      }
+      if (!best) break;
+
+      const supply = supplies[best.si];
+      const demand = demands[best.di];
+      const amount = Math.min(supply.remaining, demand.remaining);
+      for (const step of best.path) {
+        const targetMap = step.edge.type === "wire" ? wireCurrents :
+                          step.edge.type === "switch" ? switchCurrents : null;
+        if (!targetMap) continue;
+        const signedAmount = step.forward ? amount : -amount;
+        targetMap.set(step.edge.id, (targetMap.get(step.edge.id) || 0) + signedAmount);
+      }
+      supply.remaining -= amount;
+      demand.remaining -= amount;
+    }
+  }
+
+  return { wireCurrents, switchCurrents };
+}
+
+function buildFlowSegments(res) {
+  const rc = res.rawCurrents;
+  const segments = [];
+  const routed = routeCurrentsThroughWires(res);
+
+  const addSegment = (points, magnitude) => {
+    let len = 0;
+    for (let i = 1; i < points.length; i++) {
+      len += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+    }
+    if (len > 15 && magnitude > 1e-12) {
+      segments.push({ points, length: len, magnitude });
+    }
+  };
+
+  for (const w of state.wires) {
+    const current = routed.wireCurrents.get(w.id) || 0;
+    if (Math.abs(current) <= 1e-12) continue;
+    const a = endpointPos(w.from);
+    const b = endpointPos(w.to);
+    if (!a || !b) continue;
+    addSegment(current > 0 ? [a, b] : [b, a], Math.abs(current));
+  }
+
+  for (const c of state.components) {
+    let current01 = 0;
+    if (c.type === "resistor") current01 = rc.resistors.get(c.id) || 0;
+    else if (c.type === "vsource" || c.type === "ammeter") current01 = -(rc.sources.get(c.id) || 0);
+    else if (c.type === "switch" && c.isClosed) current01 = routed.switchCurrents.get(c.id) || 0;
+    else continue;
+
+    if (Math.abs(current01) <= 1e-12) continue;
+    const a = terminalInfo(c.id + ":0");
+    const b = terminalInfo(c.id + ":1");
+    if (!a || !b) continue;
+    addSegment(current01 > 0 ? [a.pos, b.pos] : [b.pos, a.pos], Math.abs(current01));
+  }
+
+  return segments;
+}
+
+function pointAtDistance(points, distance) {
+  let remaining = distance;
+  for (let i = 1; i < points.length; i++) {
+    const dx = points[i].x - points[i-1].x, dy = points[i].y - points[i-1].y, segLen = Math.hypot(dx, dy);
+    if (remaining <= segLen && segLen > 0) { const t = remaining / segLen; return { x: points[i-1].x + dx * t, y: points[i-1].y + dy * t }; } remaining -= segLen;
+  }
+  return points[points.length - 1];
+}
+function stopCurrentAnimation() { if (currentAnim) { cancelAnimationFrame(currentAnim); currentAnim = null; } if (animLayer) animLayer.innerHTML = ""; updateRunButton(false); }
+function startCurrentAnimation(res) {
+  stopCurrentAnimation(); if (!res || !res.ok || !res.rawCurrents) return; const segments = buildFlowSegments(res); if (!segments.length) return;
+  const dots = [];
+  for (const seg of segments) {
+    const count = Math.max(1, Math.round(seg.length / 65)); const speedPxPerSec = 60 + 260 * Math.min(1, seg.magnitude / 0.01);
+    for (let k = 0; k < count; k++) { const el = svgEl("circle", { r: 4, class: "flow-dot" }); animLayer.appendChild(el); dots.push({ el, seg, speedPxPerSec, phase: k / count }); }
+  }
+  let lastTime = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.1, (now - lastTime) / 1000); lastTime = now;
+    for (const d of dots) { d.phase += (d.speedPxPerSec / d.seg.length) * dt; if (d.phase >= 1) d.phase -= 1; const pt = pointAtDistance(d.seg.points, d.phase * d.seg.length); d.el.setAttribute("cx", pt.x); d.el.setAttribute("cy", pt.y); }
+    currentAnim = requestAnimationFrame(frame);
+  }
+  for (const d of dots) { const pt = pointAtDistance(d.seg.points, d.phase * d.seg.length); d.el.setAttribute("cx", pt.x); d.el.setAttribute("cy", pt.y); }
+  currentAnim = requestAnimationFrame(frame); updateRunButton(true);
+}
+function updateRunButton(isRunning) {
+  const btn = document.getElementById("runBtn"); if (!btn) return;
+  btn.classList.toggle("running", !!isRunning); btn.textContent = isRunning ? "⏹ Stop Simulation" : "▶ Run Simulation"; btn.dataset.running = isRunning ? "1" : "0";
+}
+function clearResults() {
+  stopCurrentAnimation(); state.lastResult = null;
+  state.components.forEach(c => {
+    if (c.type === "ammeter" || c.type === "voltmeter") c.lastReading = null;
+    c.lastI = undefined;
+    c.lastV = undefined;
+  });
+  const hasSwitch = state.components.some(c => c.type === "switch");
+  document.getElementById("results").innerHTML = hasSwitch
+    ? '<p class="hint">Click the switch to close it and start the simulation.</p>'
+    : '<p class="hint">Press <b>Run Simulation</b> to solve the circuit.</p>';
+  if (typeof drawNodeLabels === "function") drawNodeLabels();
+}
+
+function renderResults(res) {
+  const box = document.getElementById("results"); let html = "";
+  if (res.errors.length) html += '<div class="msg error"><b>Errors</b><ul>' + res.errors.map(e => "<li>" + esc(e) + "</li>").join("") + "</ul></div>";
+  if (res.warnings.length) html += '<div class="msg warn"><b>Warnings</b><ul>' + res.warnings.map(e => "<li>" + esc(e) + "</li>").join("") + "</ul></div>";
+  if (!res.ok) { box.innerHTML = html; return; }
+  html += '<div class="msg ok"><b>Simulation successful</b> — amber dots show current direction.</div>';
+  html += "<h3>Node voltages</h3><table><thead><tr><th>Node</th><th>Voltage</th><th>Terminals</th></tr></thead><tbody>";
+  for (const n of res.nodes) { html += "<tr><td>" + n.name + (n.isGround ? ' <span class="tag">GND</span>' : "") + "</td><td class='num'>" + fmtUnit(n.voltage, "V") + "</td><td class='small'>" + esc(n.terminals.join(", ")) + "</td></tr>"; }
+  html += "</tbody></table>";
+  const compsList = res.components.filter(c => c.type !== "Ammeter" && c.type !== "Voltmeter");
+  const metersList = res.components.filter(c => c.type === "Ammeter" || c.type === "Voltmeter");
+  html += "<h3>Components</h3><table><thead><tr><th>Part</th><th>Value</th><th>Current</th><th>Details</th></tr></thead><tbody>";
+  for (const c of compsList) { html += "<tr><td>" + esc(c.name) + "</td><td class='num'>" + esc(c.value) + "</td><td class='num'>" + esc(c.current) + "</td><td class='small'>" + esc(c.note) + "</td></tr>"; }
+  html += "</tbody></table>";
+  if (metersList.length > 0) {
+    html += "<h3>Meters</h3><table><thead><tr><th>Meter</th><th>Reading</th><th>Type</th></tr></thead><tbody>";
+    for (const m of metersList) {
+      let reading; if (m.type === "Ammeter") reading = m.current; else reading = m.note.replace(/^V = /, "");
+      html += "<tr><td>" + esc(m.name) + "</td><td class='num'>" + esc(reading) + "</td><td class='small'>" + esc(m.type) + "</td></tr>";
+    }
+    html += "</tbody></table>";
+  }
+  box.innerHTML = html;
+}
+
+function loadExample() {
+  state.components = []; state.wires = []; state.nextCompId = 1; state.nextWireId = 1; state.counters = { vsource:0, resistor:0, ground:0, switch:0 }; state.selected = null; state.pendingTerminal = null; state.mouse = null; state.history = [];
+  const v1 = newComponent("vsource", 2, 4); v1.value = 10;
+  const sw = newComponent("switch", 6, 4); 
+  const r1 = newComponent("resistor", 10, 4); r1.value = 1000;
+  const r2 = newComponent("resistor", 10, 9); r2.value = 1000;
+  const gnd = newComponent("ground", 2, 9);
+  addWire(v1.id + ":1", sw.id + ":0"); addWire(sw.id + ":1", r1.id + ":0"); addWire(r1.id + ":1", r2.id + ":1"); addWire(r2.id + ":0", gnd.id + ":0"); addWire(v1.id + ":0", gnd.id + ":0");
+  state.selected = null; refresh(); setStatus("Example loaded: 10 V source, Switch, two 1 kΩ resistors in series. Click the switch to close it and start the simulation.", "ok"); clearResults();
+}
+
+function clearAll() {
+  state.components = []; state.wires = []; state.nextCompId = 1; state.nextWireId = 1; state.counters = { vsource:0, resistor:0, ground:0, switch:0 }; state.selected = null; state.pendingTerminal = null; state.mouse = null; state.history = []; refresh(); clearResults(); setStatus("Workspace cleared.");
+}
+
+function selectTool(tool) {
+  state.tool = tool; state.pendingTerminal = null; state.mouse = null; state.ghostRot = 0;
+  document.querySelectorAll(".tool").forEach(btn => { btn.classList.toggle("active", btn.dataset.tool === tool); });
+  document.getElementById("stopBtn").style.display = (tool !== "select") ? "inline-block" : "none";
+  svg.style.cursor = DEFS[tool] ? "crosshair" : (tool === 'select' ? "default" : "crosshair"); 
+  render();
+  if (tool === "wire") setStatus("Wire tool: click any terminal or grid dot, then click another.");
+  else if (DEFS[tool]) setStatus("Click the grid (or drag the button onto it) to place a " + DEFS[tool].label + ".");
+  else if (tool === "delete") setStatus("Delete tool: click a component or wire.");
+  else setStatus("Select tool: click a component or wire to edit. Press R to rotate.");
+}
+
+document.querySelectorAll(".tool").forEach(btn => {
+  btn.addEventListener("click", () => selectTool(btn.dataset.tool));
+  if (btn.dataset.tool && DEFS[btn.dataset.tool]) { btn.addEventListener("dragstart", ev => { ev.dataTransfer.setData("text/plain", btn.dataset.tool); ev.dataTransfer.effectAllowed = "copy"; }); }
+});
+
+document.getElementById("runBtn").addEventListener("click", () => {
+  const btn = document.getElementById("runBtn"); const isRunning = btn.dataset.running === "1";
+  if (isRunning) { stopCurrentAnimation(); setStatus("Simulation stopped. Press Run Simulation to run again.", "ok"); return; }
+  const res = simulate(); state.lastResult = res; renderResults(res);
+  if (res.ok) { startCurrentAnimation(res); render(); setStatus("Simulation finished: " + res.nodes.length + " node(s) solved. Amber dots show current flow.", "ok"); }
+  else { updateRunButton(false); render(); setStatus("Simulation failed: " + res.errors.length + " error(s).", "error"); }
+});
+
+document.getElementById("stopBtn").addEventListener("click", () => { selectTool("select"); setStatus("Cancelled placement."); });
+document.getElementById("undoBtn").addEventListener("click", undo);
+document.getElementById("exampleBtn").addEventListener("click", loadExample);
+document.getElementById("clearBtn").addEventListener("click", clearAll);
+document.getElementById("nodeNamesToggle").addEventListener("change", () => {
+  render();
+  setStatus(document.getElementById("nodeNamesToggle").checked ? "Node names shown." : "Node names hidden.", "ok");
+});
+document.getElementById("valuesToggle").addEventListener("change", () => {
+  render();
+  setStatus(document.getElementById("valuesToggle").checked ? "Readings shown." : "Readings hidden.", "ok");
+});
+
+document.getElementById("saveBtn").addEventListener("click", () => {
+  const circuitData = { components: state.components, wires: state.wires, nextCompId: state.nextCompId, nextWireId: state.nextWireId, counters: state.counters };
+  const dataStr = JSON.stringify(circuitData, null, 2);
+  const blob = new Blob([dataStr], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a"); a.href = url; a.download = `circuit_${new Date().getTime()}.json`; a.click(); URL.revokeObjectURL(url);
+  setStatus("Circuit saved to file.", "ok");
+});
+
+document.getElementById("loadBtn").addEventListener("click", () => {
+  const input = document.createElement("input"); input.type = "file"; input.accept = ".json";
+  input.onchange = (e) => {
+    const file = e.target.files[0]; if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const parsed = JSON.parse(event.target.result);
+        if (parsed.components && parsed.wires) {
+          saveState(); 
+          state.components = parsed.components; state.wires = parsed.wires; state.nextCompId = parsed.nextCompId || 1; state.nextWireId = parsed.nextWireId || 1; state.counters = parsed.counters || { vsource:0, resistor:0, ground:0, switch:0 };
+          state.selected = null; state.pendingTerminal = null; refresh(); clearResults(); setStatus("Circuit loaded successfully.", "ok");
+        }
+      } catch (err) { setStatus("Invalid circuit file.", "error"); }
+    };
+    reader.readAsText(file);
+  };
+  input.click();
+});
+
+document.getElementById("themeBtn").addEventListener("click", () => {
+  const root = document.documentElement;
+  root.classList.toggle("light");
+  const isLight = root.classList.contains("light");
+  document.getElementById("themeBtn").textContent = isLight ? "☀️ Light Mode" : "🌙 Dark Mode";
+});
+
+document.getElementById("zoomInBtn").addEventListener("click", () => {
+  const rect = svg.getBoundingClientRect(); const cx = rect.width / 2, cy = rect.height / 2;
+  const xs = (cx - state.view.x) / state.view.zoom, ys = (cy - state.view.y) / state.view.zoom;
+  state.view.zoom = Math.min(4, state.view.zoom * 1.2);
+  state.view.x = cx - xs * state.view.zoom; state.view.y = cy - ys * state.view.zoom; render();
+});
+document.getElementById("zoomOutBtn").addEventListener("click", () => {
+  const rect = svg.getBoundingClientRect(); const cx = rect.width / 2, cy = rect.height / 2;
+  const xs = (cx - state.view.x) / state.view.zoom, ys = (cy - state.view.y) / state.view.zoom;
+  state.view.zoom = Math.max(0.25, state.view.zoom / 1.2);
+  state.view.x = cx - xs * state.view.zoom; state.view.y = cy - ys * state.view.zoom; render();
+});
+document.getElementById("resetViewBtn").addEventListener("click", () => { state.view = { x: 0, y: 0, zoom: 1 }; render(); });
+
+svg.addEventListener("mousedown", ev => {
+  if (ev.button === 1 || (ev.button === 0 && (isSpaceDown || (state.tool === "select" && ev.target.id === "gridBg")))) {
+    state.isPanning = true; state.panStart = { x: ev.clientX, y: ev.clientY, vx: state.view.x, vy: state.view.y }; ev.preventDefault(); return;
+  }
+});
+
+svg.addEventListener("mousemove", ev => {
+  if (state.isPanning) {
+    state.view.x = state.panStart.vx + (ev.clientX - state.panStart.x); state.view.y = state.panStart.vy + (ev.clientY - state.panStart.y); render(); return;
+  }
+  if (state.pendingTerminal || DEFS[state.tool]) {
+    state.mouse = svgPoint(ev);
+    drawOverlay();
+  }
+});
+
+svg.addEventListener("mouseup", () => { state.isPanning = false; });
+svg.addEventListener("mouseleave", () => { state.isPanning = false; });
+
+svg.addEventListener("wheel", ev => {
+  ev.preventDefault();
+  const zoomFactor = 1.1; const rect = svg.getBoundingClientRect();
+  const mouseX = ev.clientX - rect.left, mouseY = ev.clientY - rect.top;
+  const newZoom = ev.deltaY < 0 ? state.view.zoom * zoomFactor : state.view.zoom / zoomFactor;
+  const clampedZoom = Math.max(0.25, Math.min(4, newZoom));
+  const xs = (mouseX - state.view.x) / state.view.zoom; const ys = (mouseY - state.view.y) / state.view.zoom;
+  state.view.zoom = clampedZoom; state.view.x = mouseX - xs * state.view.zoom; state.view.y = mouseY - ys * state.view.zoom;
+  render();
+}, { passive: false });
+
+svg.addEventListener("click", ev => {
+  if (state.isPanning) return;
+  const p = svgPoint(ev); const gx = Math.round(p.x / GRID), gy = Math.round(p.y / GRID);
+  if (DEFS[state.tool]) { placeComponent(state.tool, gx, gy); return; }
+  if (ev.target.id === "gridBg" || ev.target.tagName === "rect") {
+    state.pendingTerminal = null; state.selected = null; refresh();
+  }
+});
+
+svg.addEventListener("dragover", ev => ev.preventDefault());
+svg.addEventListener("drop", ev => {
+  ev.preventDefault(); const type = ev.dataTransfer.getData("text/plain"); if (!DEFS[type]) return;
+  const p = svgPoint(ev); placeComponent(type, Math.round(p.x / GRID), Math.round(p.y / GRID)); selectTool("select");
+});
+
+document.addEventListener("keydown", ev => {
+  if (ev.code === "Space" && document.activeElement.tagName !== "INPUT") isSpaceDown = true;
+  if ((ev.ctrlKey || ev.metaKey) && ev.key === "z") { ev.preventDefault(); undo(); return; }
+  if ((ev.key === "r" || ev.key === "R") && document.activeElement.tagName !== "INPUT") {
+    if (DEFS[state.tool]) { state.ghostRot = (state.ghostRot + 90) % 360; render(); ev.preventDefault(); return; }
+    if (state.selected && state.selected.kind === "component") { ev.preventDefault(); tryRotate(state.selected.id); return; }
+  }
+  if (ev.key === "Escape") { state.pendingTerminal = null; state.selected = null; selectTool("select"); setStatus("Cancelled."); }
+  if ((ev.key === "Delete" || ev.key === "Backspace") && state.selected && document.activeElement.tagName !== "INPUT") { ev.preventDefault(); if (state.selected.kind === "component") deleteComponent(state.selected.id); else deleteWire(state.selected.id); }
+});
+document.addEventListener("keyup", ev => { if (ev.code === "Space") isSpaceDown = false; });
+
+selectTool("select"); 
+loadExample();
+</script>
+</body>
+</html>

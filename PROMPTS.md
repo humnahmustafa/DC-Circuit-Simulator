@@ -251,3 +251,15 @@ I tested both changes. Node names appear on the canvas, ground is tagged, and th
 - Added subtle dashed leader lines when labels need to move farther away from their nodes.
 - Fixed the rendering layer order so node labels appear above circuit components.
 - Preserved the existing Show/Hide Node Names option.
+# 6. Component Name and Value Overlap Correction
+
+**Prompt:** "Okay, it works, but as you can see, values also overlap. Can you change it too?"
+
+- **Result:** ✅ Worked. Extended the collision-aware label-placement system to component names and values, not just node names.
+- Component labels (R1, R2, V1, etc.) and their corresponding values (1 kΩ, 10 V, etc.) now automatically reposition to avoid overlapping.
+- Added collision detection between component labels, node labels, circuit symbols, wires, and other text labels.
+- Added leader lines when labels need to move away from their associated components.
+- Applied the improved positioning to voltage/current reading bubbles as well.
+- Preserved the existing node-name and reading visibility options.
+
+**Final Result:** Both node labels and component labels/values now use collision-aware positioning. The simulator provides a cleaner circuit diagram, even when multiple components and connections are placed close together.
