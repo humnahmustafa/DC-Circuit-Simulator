@@ -240,3 +240,14 @@ I tested both changes. Node names appear on the canvas, ground is tagged, and th
 
 2. **Prompt:** "Add a 'Show readings' checkbox next to 'Show node names', checked by default. After a successful simulation, draw a green rounded bubble near each component showing its solved values: resistors get 'I=… A  V=… V', voltage sources and closed switches get 'I=… A'. Store the solved current and voltage on each component (c.lastI, c.lastV) inside simulate(). Bubbles must use the same collision-avoidance as node badges — try below the component, then right, left, and further down — and must not overlap component labels, node badges, or each other. Do not touch meters; they already show their reading in the label. When I edit a value, toggle a switch, delete a wire, or change anything, clear the bubbles immediately and redraw so stale readings vanish. They should reappear on the next Run Simulation."
    - **Result:** ✅ Worked. Green bubbles appear next to components after Run Simulation, clear on any edit, and reappear on the next run. No overlap with node badges or component labels.
+
+# 5. Node Label Visibility and Overlapping
+
+**Prompt:** "Look, the node names are hidden; they are overlapping. Do something. I will send you the code."
+
+- **Result:** ✅ Worked. Improved the node-label positioning system to prevent labels from being hidden behind components or other circuit elements.
+- Added collision detection so node labels avoid component symbols, terminals, wires, component names, and other node labels.
+- Node labels can automatically reposition above, below, left, or right of their connection points to find available space.
+- Added subtle dashed leader lines when labels need to move farther away from their nodes.
+- Fixed the rendering layer order so node labels appear above circuit components.
+- Preserved the existing Show/Hide Node Names option.
