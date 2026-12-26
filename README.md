@@ -22,6 +22,23 @@ A plain HTML/CSS/JS DC circuit simulator based on nodal analysis (KCL), solving 
 - **Light / Dark theme** — one-click toggle.
 - **Mobile support** — touch gestures for pan, pinch-zoom, place, select and wire; larger tap targets; responsive layout.
 - **Error checking** — floating nodes, open switch, shorted source, invalid values, all reported in the results panel.
+  ## Circuit Symbols
+
+The editor currently provides the following circuit elements and symbols:
+
+| Element           | Symbol used in the simulator                      | Description                                                                                                          |
+| ----------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| DC voltage source | Circle with `+` and `−` polarity marks            | Supplies a specified DC voltage.                                                                                     |
+| Resistor          | Rectangular outline                               | Represents resistance; the resistance value and component label (for example, `R1 = 1 kΩ`) appear beside the symbol. |
+| Ground            | Ground/earth-style symbol                         | Defines the reference node for node-voltage calculations. The connected node is identified as `GND`.                 |
+| Switch            | Open/closed switch symbol                         | Controls whether the branch is electrically connected.                                                               |
+| Ammeter           | Circle containing `A`                             | Measures current through the meter branch.                                                                           |
+| Voltmeter         | Circle containing `V`, with `+` and `−` terminals | Measures the potential difference between its two terminals. The displayed sign depends on meter polarity.           |
+| Wire              | Straight conductor line with connection points    | Connects component terminals and forms circuit nodes; T-junctions are supported.                                     |
+
+### Resistor Symbol Convention
+
+The simulator uses a **rectangular IEC/European-style resistor symbol**. This is intentional: rectangular resistors are a commonly used IEC-style schematic convention, while the zigzag resistor is commonly seen in US-style schematics. The simulator keeps the rectangular style for a consistent visual language across its circuit diagrams.
 
 ## Current Features
 
