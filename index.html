@@ -32,7 +32,11 @@
   .props-bar .prop-label { font-size:13px; color:var(--accent); font-weight:600; white-space:nowrap; }
   .props-bar label { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.6px; white-space:nowrap; }
   .props-bar input { font:inherit; font-size:13px; padding:5px 8px; border-radius:6px; border:1px solid var(--border); background:var(--panel); color:var(--text); width:110px; }
-  .props-bar input:focus { outline:2px solid var(--accent); outline-offset:-1px; }
+  .props-bar input:focus, .props-bar select:focus { outline:2px solid var(--accent); outline-offset:-1px; }
+  .props-bar select { font:inherit; font-size:13px; padding:5px 8px; border-radius:6px; border:1px solid var(--border); background:var(--panel); color:var(--text); }
+  .chip-specs { display:flex; flex-direction:column; gap:4px; padding:9px 11px; border:1px solid var(--border); border-left:3px solid var(--accent); border-radius:7px; background:var(--panel-2); font-size:11.5px; line-height:1.45; }
+  .chip-specs b { color:var(--accent); font-size:10px; text-transform:uppercase; letter-spacing:.5px; }
+  .chip-specs span { color:var(--text); }
   .props-bar .unit { color:var(--muted); font-size:13px; white-space:nowrap; }
   main { flex:1 1 auto; display:flex; min-height:0; position: relative; }
   .workspace { flex:1 1 auto; overflow:hidden; background:var(--bg); min-width:0; position: relative; cursor: default; }
@@ -68,8 +72,19 @@
   .ghost.invalid .lead { stroke: var(--err); }
   .grid-dot { fill: var(--accent); opacity: 0.35; cursor: crosshair; }
   .grid-dot:hover { opacity: 1; fill: var(--warn); }
-  aside.results-panel { flex:0 0 340px; background:var(--panel); border-left:1px solid var(--border); padding:12px; overflow-y:auto; z-index: 10;}
+  aside.results-panel { flex:0 0 340px; display:flex; flex-direction:column; background:var(--panel); border-left:1px solid var(--border); padding:0; overflow:hidden; z-index: 10; }
+  .drawer-tabs { display:flex; border-bottom:1px solid var(--border); background:var(--panel-2); flex:0 0 auto; }
+  .drawer-tab { flex:1; border:0; border-radius:0; background:transparent; color:var(--muted); padding:10px 12px; font-size:11.5px; font-weight:600; text-transform:uppercase; letter-spacing:.8px; border-bottom:2px solid transparent; }
+  .drawer-tab:hover { background:var(--panel); color:var(--text); }
+  .drawer-tab.active { color:var(--accent); border-bottom-color:var(--accent); background:var(--panel); }
+  .drawer-body { padding:12px; overflow-y:auto; flex:1 1 auto; }
   aside.results-panel h2 { font-size:11px; text-transform:uppercase; letter-spacing:1.2px; color:var(--muted); margin:0 0 8px; }
+  .opamp-panel { display:flex; flex-direction:column; gap:10px; }
+  .opamp-panel label { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.6px; display:block; margin-bottom:4px; }
+  .opamp-panel select, .opamp-panel input { font:inherit; font-size:13px; padding:6px 9px; border-radius:6px; border:1px solid var(--border); background:var(--panel-2); color:var(--text); width:100%; }
+  .opamp-panel select:focus, .opamp-panel input:focus { outline:2px solid var(--accent); outline-offset:-1px; }
+  .opamp-rail-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .opamp-panel .unit { color:var(--muted); font-size:11px; }
   #results { font-size:12.5px; }
   #results h3 { font-size:11px; text-transform:uppercase; letter-spacing:1px; color:var(--muted); margin:16px 0 6px; }
   #results table { width:100%; border-collapse:collapse; font-family:ui-monospace, "Cascadia Code", monospace; font-size:11.5px; }
@@ -113,6 +128,7 @@
   <button class="tool" data-tool="wire">〰 Wire</button>
   <button class="tool" data-tool="vsource" draggable="true">🔋 Voltage source</button>
   <button class="tool" data-tool="resistor" draggable="true">▭ Resistor</button>
+  <button class="tool" data-tool="opamp" draggable="true">△ Op-Amp</button>
   <button class="tool" data-tool="ground" draggable="true">⏚ Ground</button>
   <button class="tool" data-tool="switch" draggable="true">⏻ Switch</button>
   <button class="tool" data-tool="ammeter" draggable="true"> Ammeter</button>
@@ -152,8 +168,14 @@
     </svg>
   </section>
   <aside class="results-panel">
-    <h2>Simulation Results</h2>
-    <div id="results"><p class="hint">Press <b>Run Simulation</b> to solve the circuit.</p></div>
+    <div class="drawer-tabs">
+      <button class="drawer-tab active" id="tabResults">Simulation</button>
+      <button class="drawer-tab" id="tabOpAmp">Op-Amp IC</button>
+    </div>
+    <div class="drawer-body">
+      <div id="results"><p class="hint">Press <b>Run Simulation</b> to solve the circuit.</p></div>
+      <div id="opampInspector" style="display:none;"></div>
+    </div>
   </aside>
 </main>
 <footer id="status">Ready.</footer>
@@ -169,17 +191,23 @@ const DEFS = {
   switch: { label:"Switch", prefix:"S", unit:"", defaultValue:null, centerDx:1, centerDy:0, footprint:[{dx:0,dy:0},{dx:1,dy:0},{dx:2,dy:0}], terminals:[{ dx:0, dy:0, dir:{x:-1,y:0}, label:"a" },{ dx:2, dy:0, dir:{x: 1,y:0}, label:"b" }] },
   ground: { label:"Ground (0 V reference)", prefix:"GND", unit:"", defaultValue:null, centerDx:0, centerDy:0, footprint:[{dx:0,dy:0}], terminals:[ { dx:0, dy:0, dir:{x:0,y:-1}, label:"" } ] },
   ammeter: { label:"Ammeter", prefix:"A", unit:"A", defaultValue:null, centerDx:1, centerDy:0, footprint:[{dx:0,dy:0},{dx:1,dy:0},{dx:2,dy:0}], terminals:[{ dx:0, dy:0, dir:{x:-1,y:0}, label:"-" },{ dx:2, dy:0, dir:{x: 1,y:0}, label:"+" }] },
-  voltmeter: { label:"Voltmeter", prefix:"VM", unit:"V", defaultValue:null, centerDx:1, centerDy:0, footprint:[{dx:0,dy:0},{dx:1,dy:0},{dx:2,dy:0}], terminals:[{ dx:0, dy:0, dir:{x:-1,y:0}, label:"+" },{ dx:2, dy:0, dir:{x: 1,y:0}, label:"\u2212" }] }
+  voltmeter: { label:"Voltmeter", prefix:"VM", unit:"V", defaultValue:null, centerDx:1, centerDy:0, footprint:[{dx:0,dy:0},{dx:1,dy:0},{dx:2,dy:0}], terminals:[{ dx:0, dy:0, dir:{x:-1,y:0}, label:"+" },{ dx:2, dy:0, dir:{x: 1,y:0}, label:"\u2212" }] },
+  opamp: { label:"Op-Amp (high-gain ideal model)", prefix:"U", unit:"", defaultValue:null, centerDx:1, centerDy:0, footprint:[{dx:0,dy:-1},{dx:0,dy:1},{dx:3,dy:0}], terminals:[
+    { dx:0, dy:-1, dir:{x:-1,y:0}, label:"\u2212" },
+    { dx:0, dy: 1, dir:{x:-1,y:0}, label:"+" },
+    { dx:3, dy: 0, dir:{x: 1,y:0}, label:"out" }
+  ] }
 };
 
 const state = { 
   components:[], wires:[], nextCompId:1, nextWireId:1, 
-  counters:{ vsource:0, resistor:0, ground:0, switch:0 }, 
+  counters:{ vsource:0, resistor:0, ground:0, switch:0, opamp:0 }, 
   tool:"select", selected:null, pendingTerminal:null, mouse:null, lastResult:null, history:[],
   view: { x: 0, y: 0, zoom: 1 },
   isPanning: false,
   panStart: { x: 0, y: 0, vx: 0, vy: 0 },
-  ghostRot: 0
+  ghostRot: 0,
+  drawerTab: "results"
 };
 
 let currentAnim = null;
@@ -303,10 +331,19 @@ function buildNodeTopology() {
   return { uf, termKeys, nodeIdOf, nodeList, grounds };
 }
 
+function opAmpModelTag(c) {
+  if (!c.icModel || c.icModel === "mcp6002") c.icModel = "ideal";
+  return c.icModel === "lm741" ? "LM741" : "Ideal";
+}
+
 function componentLabelText(c) {
   if (c.type === "ground") return c.name;
   if (c.type === "resistor") return c.name + " = " + fmtUnit(c.value, "\u03A9");
   if (c.type === "switch") return c.name + (c.isClosed ? " (Closed)" : " (Open)");
+  if (c.type === "opamp") {
+    const modelTag = opAmpModelTag(c);
+    return c.name + " (" + modelTag + ")";
+  }
   if (c.type === "ammeter" || c.type === "voltmeter") {
     const t = document.getElementById("valuesToggle");
     const showVal = t && t.checked;
@@ -331,6 +368,14 @@ function valueBubbleLines(c) {
     if (c.lastI === undefined) return null;
     return ["I=" + fmtUnit(Math.abs(c.lastI), "A")];
   }
+  if (c.type === "opamp") {
+    if (c.lastOutV === undefined || c.lastOutI === undefined) return null;
+    const lines = ["Vout=" + fmtUnit(c.lastOutV, "V")];
+    if (c.lastInDiff !== undefined && Math.abs(c.lastInDiff) > 1e-9) {
+      lines.push("\u0394Vin=" + fmtUnit(c.lastInDiff, "V"));
+    }
+    return lines;
+  }
   return null;
 }
 
@@ -341,6 +386,9 @@ function componentLabelBounds(c) {
   if (c.type === "ground") {
     anchorX = ax;
     anchorY = ay - 12;
+  } else if (c.type === "opamp") {
+    anchorX = ax + 40;
+    anchorY = ay - 44;
   } else {
     const vertical = (rot === 90 || rot === 270);
     const s = vertical ? -32 : -26;
@@ -399,6 +447,26 @@ function componentObstacleBounds(c) {
       top:ay - 21, bottom:ay + 38
     };
   }
+  if (c.type === "opamp") {
+    const local = [
+      {x:-45, y:-65}, {x:125, y:-65},
+      {x:125, y:65}, {x:-45, y:65}
+    ];
+    const angle = rot * Math.PI / 180;
+    const cos = Math.cos(angle), sin = Math.sin(angle);
+    const points = local.map(p => {
+      const dx = p.x - 40, dy = p.y;
+      return {
+        x:ax + 40 + dx * cos - dy * sin,
+        y:ay + dx * sin + dy * cos
+      };
+    });
+    const xs = points.map(p => p.x), ys = points.map(p => p.y);
+    return {
+      left:Math.min(...xs), right:Math.max(...xs),
+      top:Math.min(...ys), bottom:Math.max(...ys)
+    };
+  }
   const local = [
     {x:-7, y:-23}, {x:87, y:-23},
     {x:87, y:23}, {x:-7, y:23}
@@ -449,7 +517,7 @@ function drawNodeLabels() {
   function collisionStats(rect, opts = {}) {
     const obstacles = componentObstacles.filter(item => item.id !== opts.ignoreComponentId);
     const componentHits = obstacles.reduce((n, item) => n + (rectanglesOverlap(rect, item.rect, 3) ? 1 : 0), 0);
-    const placedHits = placed.reduce((n, other) => n + (rectanglesOverlap(rect, other, 3) ? 1 : 0), 0);
+    const placedHits = placed.reduce((n, other) => n + (rectanglesOverlap(rect, other, 6) ? 1 : 0), 0);
     const wireHits = wires.reduce((n, w) => n + (segmentIntersectsRect(w.a, w.b, rect, 4) ? 1 : 0), 0);
     return { componentHits, placedHits, wireHits, total:componentHits + placedHits + wireHits };
   }
@@ -500,7 +568,7 @@ function drawNodeLabels() {
 
   function addLeader(anchor, placement, className = "node-label-leader") {
     const distance = Math.hypot(placement.x - anchor.x, placement.y - anchor.y);
-    if (distance < 48) return;
+    if (distance < 26) return;
     const vx = placement.x - anchor.x;
     const vy = placement.y - anchor.y;
     const scale = Math.max(0, 1 - 12 / distance);
@@ -515,9 +583,10 @@ function drawNodeLabels() {
     const text = componentLabelText(c);
     const rot = ((c.rotation || 0) % 360 + 360) % 360;
     const ax = c.gx * GRID, ay = c.gy * GRID;
-    const baseline = c.type === "ground"
-      ? { x:ax, y:ay - 12 }
-      : { x:ax + 40, y:ay + ((rot === 90 || rot === 270) ? -32 : -26) };
+    let baseline;
+    if (c.type === "ground") baseline = { x:ax, y:ay - 12 };
+    else if (c.type === "opamp") baseline = { x:ax + 40, y:ay - 44 };
+    else baseline = { x:ax + 40, y:ay + ((rot === 90 || rot === 270) ? -32 : -26) };
     const anchor = { x:baseline.x, y:baseline.y - 4 };
     const width = Math.max(28, text.length * 7.2 + 8);
     return { c, text, anchor, width, height:17 };
@@ -578,22 +647,36 @@ function drawNodeLabels() {
       const height = 20;
 
       let best = null;
-      const verticalGaps = [12, 24, 36, 50, 66, 84, 104, 126];
+      const radialGaps = [14, 28, 44, 62, 82, 104, 128];
+      const dirs = [
+        { dx: 0,  dy: -1, bias: 0 },   // straight up
+        { dx: -1, dy: -1, bias: 6 },   // up-left
+        { dx: 1,  dy: -1, bias: 8 },   // up-right
+        { dx: -1, dy: 0,  bias: 12 },  // left
+        { dx: 1,  dy: 0,  bias: 14 },  // right
+        { dx: 0,  dy: 1,  bias: 18 },  // straight down
+        { dx: -1, dy: 1,  bias: 22 },  // down-left
+        { dx: 1,  dy: 1,  bias: 24 }   // down-right
+      ];
       for (let anchorIndex = 0; anchorIndex < anchors.length; anchorIndex++) {
         const anchor = anchors[anchorIndex];
-        for (const gap of verticalGaps) {
-          const candidate = { x:anchor.x, y:anchor.y - height / 2 - gap };
-          const rect = rectForCenter(candidate.x, candidate.y, width, height);
-          const collisions = collisionStats(rect);
-          const score = collisions.total * 100000 +
-            collisions.componentHits * 15000 +
-            collisions.placedHits * 12000 +
-            collisions.wireHits * 8000 +
-            gap + anchorIndex * 0.01 + (isGroundNode && !anchor.isGroundTerminal ? 500 : 0);
-          if (!best || score < best.score) {
-            best = { ...candidate, rect, score, collisions, anchor };
+        for (const gap of radialGaps) {
+          for (const d of dirs) {
+            const ox = d.dx * (width / 2 + gap * 0.72);
+            const oy = d.dy * (height / 2 + gap);
+            const candidate = { x:anchor.x + ox, y:anchor.y + oy };
+            const rect = rectForCenter(candidate.x, candidate.y, width, height);
+            const collisions = collisionStats(rect);
+            const score = collisions.total * 100000 +
+              collisions.componentHits * 15000 + collisions.placedHits * 12000 +
+              collisions.wireHits * 8000 + Math.hypot(ox, oy) + d.bias + anchorIndex * 0.01 +
+              (isGroundNode && !anchor.isGroundTerminal ? 500 : 0);
+            if (!best || score < best.score) {
+              best = { ...candidate, rect, score, collisions, anchor };
+            }
+            if (collisions.total === 0) break;
           }
-          if (collisions.total === 0) break;
+          if (best && best.collisions.total === 0) break;
         }
       }
       if (!best) continue;
@@ -631,10 +714,15 @@ function drawNodeLabels() {
       const height = lines.length * lineHeight + padY * 2;
 
       const def = DEFS[c.type];
-      const anchor = {
-        x:(c.gx + def.centerDx) * GRID,
-        y:(c.gy + def.centerDy) * GRID + 34
-      };
+      let anchor;
+      if (c.type === "opamp") {
+        anchor = { x:(c.gx + def.centerDx) * GRID + 20, y:(c.gy + def.centerDy) * GRID + 60 };
+      } else {
+        anchor = {
+          x:(c.gx + def.centerDx) * GRID,
+          y:(c.gy + def.centerDy) * GRID + 34
+        };
+      }
 
       const placement = choosePlacement(anchor, width, height, { maxRings:9 });
       if (!placement) continue;
@@ -679,6 +767,7 @@ function newComponent(type, gx, gy) {
   while (state.components.some(c => c.type === type && c.name === def.prefix + count)) count++;
   state.counters[type] = count;
   const c = { id: "c" + (state.nextCompId++), type, gx, gy, name: def.prefix + count, value: def.defaultValue, rotation: 0, isClosed: false };
+  if (type === "opamp") { c.icModel = "ideal"; c.supplyHigh = 15; c.supplyLow = -15; }
   state.components.push(c); 
   return c;
 }
@@ -697,6 +786,7 @@ function deleteWire(id) { saveState(); state.wires = state.wires.filter(w => w.i
 function placeComponent(type, gx, gy) {
   saveState(); const c = newComponent(type, gx, gy); c.rotation = state.ghostRot;
   state.selected = { kind:"component", id:c.id }; state.pendingTerminal = null;
+  if (type === "opamp") setDrawerTab("opamp");
   refresh(); clearResults();
 }
 
@@ -712,6 +802,14 @@ function tryRotate(id) {
 
 const svg = document.getElementById("svg"), wireLayer = document.getElementById("wireLayer"), nodeLayer = document.getElementById("nodeLayer"), compLayer = document.getElementById("compLayer"), animLayer = document.getElementById("animLayer"), overlayLayer = document.getElementById("overlayLayer"), gridDotLayer = document.getElementById("gridDotLayer");
 function isSelected(kind, id) { return state.selected && state.selected.kind === kind && state.selected.id === id; }
+
+function setDrawerTab(tab) {
+  state.drawerTab = tab;
+  document.getElementById("tabResults").classList.toggle("active", tab === "results");
+  document.getElementById("tabOpAmp").classList.toggle("active", tab === "opamp");
+  document.getElementById("results").style.display = tab === "results" ? "" : "none";
+  document.getElementById("opampInspector").style.display = tab === "opamp" ? "" : "none";
+}
 
 gridDotLayer.addEventListener("click", ev => {
   const key = ev.target.dataset.key;
@@ -779,6 +877,14 @@ function drawComponent(c, isGhost = false, invalid = false) {
   else if (c.type === "ammeter") { g.appendChild(svgEl("line", {x1:0,y1:0,x2:24,y2:0,class:"lead"})); g.appendChild(svgEl("line", {x1:56,y1:0,x2:80,y2:0,class:"lead"})); g.appendChild(svgEl("circle", {cx:40,cy:0,r:16,class:"sym-body"})); const aLabel = svgEl("text", {x:40,y:5,class:"sym-text","text-anchor":"middle"}); aLabel.textContent = "A"; g.appendChild(aLabel); const aMinus = svgEl("text", {x:12,y:-10,class:"comp-label","text-anchor":"middle"}); aMinus.textContent = "\u2212"; g.appendChild(aMinus); const aPlus = svgEl("text", {x:68,y:-10,class:"comp-label","text-anchor":"middle"}); aPlus.textContent = "+"; g.appendChild(aPlus); }
   else if (c.type === "voltmeter") { g.appendChild(svgEl("line", {x1:0,y1:0,x2:24,y2:0,class:"lead"})); g.appendChild(svgEl("line", {x1:56,y1:0,x2:80,y2:0,class:"lead"})); g.appendChild(svgEl("circle", {cx:40,cy:0,r:16,class:"sym-body"})); const vLabel = svgEl("text", {x:40,y:5,class:"sym-text","text-anchor":"middle"}); vLabel.textContent = "V"; g.appendChild(vLabel); const vPlus = svgEl("text", {x:12,y:-10,class:"comp-label","text-anchor":"middle"}); vPlus.textContent = "+"; g.appendChild(vPlus); const vMinus = svgEl("text", {x:68,y:-10,class:"comp-label","text-anchor":"middle"}); vMinus.textContent = "\u2212"; g.appendChild(vMinus); }
   else if (c.type === "ground") { g.appendChild(svgEl("line", {x1:0,y1:0,x2:0,y2:14,class:"lead"})); g.appendChild(svgEl("line", {x1:-17,y1:14,x2:17,y2:14,class:"lead"})); g.appendChild(svgEl("line", {x1:-11,y1:22,x2:11,y2:22,class:"lead"})); g.appendChild(svgEl("line", {x1:-5,y1:30,x2:5,y2:30,class:"lead"})); }
+  else if (c.type === "opamp") {
+    g.appendChild(svgEl("polygon", { points:"20,-60 20,60 100,0", class:"sym-body" }));
+    g.appendChild(svgEl("line", { x1:0, y1:-40, x2:20, y2:-40, class:"lead" }));
+    g.appendChild(svgEl("line", { x1:0, y1:40, x2:20, y2:40, class:"lead" }));
+    g.appendChild(svgEl("line", { x1:100, y1:0, x2:120, y2:0, class:"lead" }));
+    const minus = svgEl("text", { x:34, y:-32, class:"sym-text", "text-anchor":"middle" }); minus.textContent = "\u2212"; g.appendChild(minus);
+    const plus = svgEl("text", { x:34, y:47, class:"sym-text", "text-anchor":"middle" }); plus.textContent = "+"; g.appendChild(plus);
+  }
   def.terminals.forEach((t, i) => { 
     const circle = svgEl("circle", { cx:t.dx*GRID, cy:t.dy*GRID, r:5, class:"terminal" }); 
     if (!isGhost) {
@@ -816,7 +922,7 @@ function drawOverlay() {
   }
 }
 
-function refresh() { render(); renderProps(); }
+function refresh() { render(); renderProps(); renderOpAmpInspector(); }
 
 function handleEndpointClick(key) {
   if (state.pendingTerminal === null) { 
@@ -850,9 +956,67 @@ function handleComponentClick(id) {
     } else { clearResults(); setStatus("Switch " + c.name + " is OPEN. Simulation stopped.", "ok"); }
     return; 
   }
-  state.pendingTerminal = null; state.selected = { kind:"component", id }; refresh();
+  state.pendingTerminal = null;
+  state.selected = { kind:"component", id };
+  if (c && c.type === "opamp") setDrawerTab("opamp");
+  refresh();
 }
 function handleWireClick(id) { if (state.tool === "delete") { deleteWire(id); setStatus("Wire deleted.", "ok"); return; } state.pendingTerminal = null; state.selected = { kind:"wire", id }; refresh(); }
+
+function renderOpAmpInspector() {
+  const box = document.getElementById("opampInspector");
+  const sel = state.selected;
+  const c = sel && sel.kind === "component" ? compById(sel.id) : null;
+  if (!c || c.type !== "opamp") {
+    box.innerHTML = '<p class="hint">Select an Op-Amp on the canvas to choose its IC model and supply rails.</p>';
+    return;
+  }
+  if (!c.icModel || c.icModel === "mcp6002") c.icModel = "ideal";
+  if (!Number.isFinite(c.supplyHigh)) c.supplyHigh = 15;
+  if (!Number.isFinite(c.supplyLow)) c.supplyLow = -15;
+  const models = {
+    ideal: { label:"Ideal Op-Amp", info:"Theoretical Ideal Op-Amp | Process: N/A | Supply: Unlimited | Max Output Swing: Unlimited (No clipping)." },
+    lm741: { label:"LM741 (Standard Bipolar)", info:"LM741 General Purpose | Process: Standard Bipolar (BJT) | Typical Supply: ±15V | Output Swing: Stops ~3V short of supply rails (e.g., ±12V max on ±15V supply)." },
+  };
+  const selectedModel = models[c.icModel] || models.ideal;
+  let html = '<div class="opamp-panel">';
+  html += '<h2>' + esc(c.name) + ' — Op-Amp IC</h2>';
+  html += '<div><label for="icModelSelect">Select Op-Amp IC</label><select id="icModelSelect">' +
+    '<option value="ideal"' + (c.icModel === "ideal" ? ' selected' : '') + '>Ideal Op-Amp</option>' +
+    '<option value="lm741"' + (c.icModel === "lm741" ? ' selected' : '') + '>LM741 (Standard Bipolar)</option>' +
+    '</select></div>';
+  html += '<div class="chip-specs"><b>Datasheet / Chip Specs</b><span>' + selectedModel.info + '</span></div>';
+  if (c.icModel !== "ideal") {
+    html += '<div class="opamp-rail-grid">';
+    html += '<div><label for="supplyHighInput">Positive rail (V+)</label><input type="number" id="supplyHighInput" value="' + c.supplyHigh + '" step="0.1"><span class="unit">Volts</span></div>';
+    html += '<div><label for="supplyLowInput">Negative rail (V−)</label><input type="number" id="supplyLowInput" value="' + c.supplyLow + '" step="0.1"><span class="unit">Volts</span></div>';
+    html += '</div>';
+    html += '<p class="hint" style="margin:0;">Output limits: V+ − 3 V and V− + 3 V (typical LM741 headroom).</p>';
+  } else {
+    html += '<p class="hint" style="margin:0;">Ideal model: infinite open-loop gain, zero input current, zero offset, and no output clipping.</p>';
+  }
+  html += '</div>';
+  box.innerHTML = html;
+
+  const modelSelect = document.getElementById("icModelSelect");
+  if (modelSelect) modelSelect.addEventListener("change", () => {
+    c.icModel = modelSelect.value;
+    if (c.icModel === "lm741") { c.supplyHigh = 15; c.supplyLow = -15; }
+    clearResults(); refresh();
+  });
+  const highInput = document.getElementById("supplyHighInput");
+  if (highInput) highInput.addEventListener("change", () => {
+    const v = Number(highInput.value);
+    if (Number.isFinite(v) && v > c.supplyLow) { c.supplyHigh = v; clearResults(); }
+    else { highInput.value = c.supplyHigh; }
+  });
+  const lowInput = document.getElementById("supplyLowInput");
+  if (lowInput) lowInput.addEventListener("change", () => {
+    const v = Number(lowInput.value);
+    if (Number.isFinite(v) && v < c.supplyHigh) { c.supplyLow = v; clearResults(); }
+    else { lowInput.value = c.supplyLow; }
+  });
+}
 
 function renderProps() {
   const box = document.getElementById("props"); const sel = state.selected;
@@ -863,11 +1027,16 @@ function renderProps() {
   if (c.type === "ground") { html += '<span class="muted">Ground reference node (0 V)</span>'; }
   else if (c.type === "switch") { html += '<span class="muted">Status: ' + (c.isClosed ? 'Closed' : 'Open') + '</span>'; }
   else if (c.type === "ammeter" || c.type === "voltmeter") { html += '<span class="muted">Meter (reading shown above symbol)</span>'; }
+  else if (c.type === "opamp") {
+    html += '<span class="muted">Model: ' + esc(opAmpModelTag(c)) + '</span><button id="openOpAmpBtn">Edit IC Specs</button>';
+  }
   else { const inputLabel = c.type === "resistor" ? "Resistance" : "Voltage"; const step = c.type === "resistor" ? "100" : "1"; const min = c.type === "resistor" ? ' min="1"' : ""; html += '<label>' + inputLabel + '</label><input type="number" id="valueInput" value="' + c.value + '" step="' + step + '"' + min + '><span class="unit">' + def.unit + '</span>'; }
   html += '<span class="muted">Rotation: ' + (c.rotation || 0) + '\u00B0</span><button id="rotBtn">↻ Rotate (R)</button><button class="danger" id="delBtn">Delete component</button>';
   box.innerHTML = html;
   const input = document.getElementById("valueInput");
   if (input) { input.addEventListener("input", () => { const v = parseFloat(input.value); const valid = isFinite(v) && (c.type !== "resistor" || v > 0); if (valid) { c.value = v; clearResults(); render(); } }); }
+  const openBtn = document.getElementById("openOpAmpBtn");
+  if (openBtn) openBtn.onclick = () => { setDrawerTab("opamp"); renderOpAmpInspector(); };
   document.getElementById("rotBtn").onclick = () => tryRotate(c.id); document.getElementById("delBtn").onclick = () => deleteComponent(c.id);
 }
 
@@ -889,6 +1058,7 @@ function simulate() {
   const sources = state.components.filter(c => c.type === "vsource");
   const ammeters = state.components.filter(c => c.type === "ammeter");
   const resistors = state.components.filter(c => c.type === "resistor");
+  const opamps = state.components.filter(c => c.type === "opamp");
   if (grounds.length === 0) errors.push("No ground found — a 0 V reference is required.");
   if (sources.length === 0) errors.push("No DC voltage source found.");
   for (const c of state.components) {
@@ -907,7 +1077,11 @@ function simulate() {
   if (errors.length) return { ok:false, errors, warnings };
 
   const adjacency = new Map(); nodeList.forEach(n => adjacency.set(n.id, new Set()));
-  for (const c of state.components) { if (DEFS[c.type].terminals.length !== 2) continue; const a = nodeIdOf.get(c.id + ":0"), b = nodeIdOf.get(c.id + ":1"); if (a === b) continue; adjacency.get(a).add(b); adjacency.get(b).add(a); }
+  for (const c of state.components) {
+    if (DEFS[c.type].terminals.length < 2) continue;
+    const a = nodeIdOf.get(c.id + ":0"), b = nodeIdOf.get(c.id + ":1"); if (a === b) continue;
+    adjacency.get(a).add(b); adjacency.get(b).add(a);
+  }
   const reachable = new Set([gndId]), q = [gndId];
   while (q.length) { const cur = q.shift(); for (const nb of adjacency.get(cur)) if (!reachable.has(nb)) { reachable.add(nb); q.push(nb); } }
   const floating = nodeList.filter(n => !reachable.has(n.id));
@@ -916,7 +1090,7 @@ function simulate() {
   if (errors.length) return { ok:false, errors, warnings };
 
   const unknowns = nodeList.filter(n => n.id !== gndId); const rowOf = new Map(); unknowns.forEach((n, i) => rowOf.set(n.id, i));
-  const nU = unknowns.length, nS = sources.length, nA = ammeters.length, size = nU + nS + nA;
+  const nU = unknowns.length, nS = sources.length, nA = ammeters.length, nO = opamps.length, size = nU + nS + nA + nO;
   const A = Array.from({ length:size }, () => new Array(size).fill(0)); const z = new Array(size).fill(0);
 
   for (const r of resistors) {
@@ -941,8 +1115,62 @@ function simulate() {
     z[row] = 0;
   });
 
-  const solution = solveLinearSystem(A, z);
-  if (!solution) return { ok:false, errors:["Equations unsolvable — likely two ideal sources in parallel or a shorted source."], warnings };
+  const opampCount = opamps.length;
+  const totalSize = size + opampCount;
+  const A2 = Array.from({ length:totalSize }, () => new Array(totalSize).fill(0));
+  const z2 = new Array(totalSize).fill(0);
+  for (let i = 0; i < size; i++) {
+    for (let j = 0; j < size; j++) A2[i][j] = A[i][j];
+    z2[i] = z[i];
+  }
+  opamps.forEach((o, k) => {
+    const nInv  = nodeIdOf.get(o.id + ":0");
+    const nNon  = nodeIdOf.get(o.id + ":1");
+    const nOut  = nodeIdOf.get(o.id + ":2");
+    if (nInv === nNon) { errors.push(o.name + ": both inputs on the same node — check wiring."); return; }
+    if (nOut === nInv || nOut === nNon) { errors.push(o.name + ": output is shorted to an input."); return; }
+    const iOutVar = rowOf.get(nOut);
+    if (iOutVar === undefined) { errors.push(o.name + ": output is connected directly to ground."); return; }
+    const curCol = size + k;
+    const row1 = nU + nS + nA + k;
+    const iPlus = rowOf.get(nNon);
+    const iMinus = rowOf.get(nInv);
+    if (iPlus !== undefined) A2[row1][iPlus] += 1;
+    if (iMinus !== undefined) A2[row1][iMinus] -= 1;
+    z2[row1] = 0;
+    A2[iOutVar][curCol] += 1;
+  });
+
+  const clipped = new Map();
+  let solution = solveLinearSystem(A2, z2);
+  if (!solution) return { ok:false, errors:["Equations unsolvable — check op-amp feedback and ideal-source connections."], warnings };
+  for (let pass = 0; pass < opamps.length + 1; pass++) {
+    let changed = false;
+    for (let k = 0; k < opamps.length; k++) {
+      const o = opamps[k];
+      if (o.icModel === "ideal" || clipped.has(o.id)) continue;
+      const outNode = nodeIdOf.get(o.id + ":2");
+      const outCol = rowOf.get(outNode);
+      const proposed = solution[outCol];
+      const hi = Number(o.supplyHigh), lo = Number(o.supplyLow);
+      const upper = hi - 3;
+      const lower = lo + 3;
+      let limit = null, side = "";
+      if (proposed > upper + 1e-9) { limit = upper; side = "upper"; }
+      else if (proposed < lower - 1e-9) { limit = lower; side = "lower"; }
+      if (limit !== null) {
+        clipped.set(o.id, { limit, side, upper, lower });
+        const row = nU + nS + nA + k;
+        A2[row].fill(0);
+        A2[row][outCol] = 1;
+        z2[row] = limit;
+        changed = true;
+      }
+    }
+    if (!changed) break;
+    solution = solveLinearSystem(A2, z2);
+    if (!solution) return { ok:false, errors:["The selected op-amp clipping constraints could not be solved. Check the circuit connections."], warnings };
+  }
 
   const voltage = new Map(); for (const n of nodeList) voltage.set(n.id, n.id === gndId ? 0 : solution[rowOf.get(n.id)]);
   const nodesOut = nodeList.map(n => ({ name:"N" + n.id, isGround:n.id === gndId, voltage:voltage.get(n.id), terminals:n.terminals.map(endpointLabel) }));
@@ -956,6 +1184,26 @@ function simulate() {
   for (const c of state.components) {
     if (c.type === "ground") { compsOut.push({ name:c.name, type:"Ground", value:"\u2014", current:"\u2014", note:"reference node (0 V)" }); continue; }
     if (c.type === "switch") { compsOut.push({ name:c.name, type:"Switch", value:c.isClosed ? "Closed" : "Open", current:c.isClosed ? "\u2014" : "0 A", note:c.isClosed ? "ideal short" : "ideal open" }); continue; }
+    if (c.type === "opamp") {
+      const nInv  = nodeIdOf.get(c.id + ":0");
+      const nNon  = nodeIdOf.get(c.id + ":1");
+      const nOut  = nodeIdOf.get(c.id + ":2");
+      const vOut  = voltage.get(nOut);
+      const vPlus = voltage.get(nNon);
+      const vMinus = voltage.get(nInv);
+      const inDiff = vPlus - vMinus;
+      c.lastOutV = vOut;
+      c.lastInDiff = inDiff;
+      const opampIndex = opamps.indexOf(c);
+      const outI = solution[size + opampIndex];
+      c.lastOutI = outI;
+      const clip = clipped.get(c.id);
+      c.lastClipped = !!clip;
+      if (clip) warnings.push(c.name + " Output Saturated / Clipped at " + fmtUnit(clip.limit, "V") + " (" + clip.side + " rail).");
+      const modelName = c.icModel === "lm741" ? "LM741" : "Ideal Op-Amp";
+      compsOut.push({ name:c.name, type:"Op-Amp (" + modelName + ")", value:clip ? "CLIPPED" : "ideal", current:fmtUnit(Math.abs(outI), "A") + (Math.abs(outI) > 1e-12 ? (outI > 0 ? " (out)" : " (in)") : ""), note:"Vout = " + fmtUnit(vOut, "V") + ", V+ = " + fmtUnit(vPlus, "V") + ", V− = " + fmtUnit(vMinus, "V") + (clip ? ", output clipped at " + fmtUnit(clip.limit, "V") : "") });
+      continue;
+    }
     if (c.type === "ammeter") { const J = sourceCurrents.get(c.id) || 0; c.lastReading = fmtUnit(Math.abs(J), "A"); compsOut.push({ name:c.name, type:"Ammeter", value:"0 \u03A9", current: c.lastReading, note:"ideal ammeter (0 V source)" }); continue; }
     if (c.type === "voltmeter") {
       const nPos = nodeIdOf.get(c.id + ":0");
@@ -1057,7 +1305,6 @@ function routeCurrentsThroughWires(res) {
     }
   }
 
-  // Join terminals to grid corners that share the same electrical node.
   for (const c of state.components) {
     const terminals = DEFS[c.type].terminals;
     terminals.forEach((_, index) => {
@@ -1188,6 +1435,14 @@ function buildFlowSegments(res) {
     if (c.type === "resistor") current01 = rc.resistors.get(c.id) || 0;
     else if (c.type === "vsource" || c.type === "ammeter") current01 = -(rc.sources.get(c.id) || 0);
     else if (c.type === "switch" && c.isClosed) current01 = routed.switchCurrents.get(c.id) || 0;
+    else if (c.type === "opamp" && c.lastOutI !== undefined) {
+      const a = terminalInfo(c.id + ":2");
+      const b = terminalInfo(c.id + ":0");
+      if (a && b && Math.abs(c.lastOutI) > 1e-12) {
+        addSegment(c.lastOutI > 0 ? [a.pos, b.pos] : [b.pos, a.pos], Math.abs(c.lastOutI));
+      }
+      continue;
+    }
     else continue;
 
     if (Math.abs(current01) <= 1e-12) continue;
@@ -1235,6 +1490,7 @@ function clearResults() {
     if (c.type === "ammeter" || c.type === "voltmeter") c.lastReading = null;
     c.lastI = undefined;
     c.lastV = undefined;
+    if (c.type === "opamp") { c.lastOutV = undefined; c.lastOutI = undefined; c.lastInDiff = undefined; }
   });
   const hasSwitch = state.components.some(c => c.type === "switch");
   document.getElementById("results").innerHTML = hasSwitch
@@ -1269,18 +1525,18 @@ function renderResults(res) {
 }
 
 function loadExample() {
-  state.components = []; state.wires = []; state.nextCompId = 1; state.nextWireId = 1; state.counters = { vsource:0, resistor:0, ground:0, switch:0 }; state.selected = null; state.pendingTerminal = null; state.mouse = null; state.history = [];
+  state.components = []; state.wires = []; state.nextCompId = 1; state.nextWireId = 1; state.counters = { vsource:0, resistor:0, ground:0, switch:0, opamp:0 }; state.selected = null; state.pendingTerminal = null; state.mouse = null; state.history = [];
   const v1 = newComponent("vsource", 2, 4); v1.value = 10;
   const sw = newComponent("switch", 6, 4); 
   const r1 = newComponent("resistor", 10, 4); r1.value = 1000;
   const r2 = newComponent("resistor", 10, 9); r2.value = 1000;
   const gnd = newComponent("ground", 2, 9);
   addWire(v1.id + ":1", sw.id + ":0"); addWire(sw.id + ":1", r1.id + ":0"); addWire(r1.id + ":1", r2.id + ":1"); addWire(r2.id + ":0", gnd.id + ":0"); addWire(v1.id + ":0", gnd.id + ":0");
-  state.selected = null; refresh(); setStatus("Example loaded: 10 V source, Switch, two 1 kΩ resistors in series. Click the switch to close it and start the simulation.", "ok"); clearResults();
+  state.selected = null; setDrawerTab("results"); refresh(); setStatus("Example loaded: 10 V source, Switch, two 1 kΩ resistors in series. Click the switch to close it and start the simulation.", "ok"); clearResults();
 }
 
 function clearAll() {
-  state.components = []; state.wires = []; state.nextCompId = 1; state.nextWireId = 1; state.counters = { vsource:0, resistor:0, ground:0, switch:0 }; state.selected = null; state.pendingTerminal = null; state.mouse = null; state.history = []; refresh(); clearResults(); setStatus("Workspace cleared.");
+  state.components = []; state.wires = []; state.nextCompId = 1; state.nextWireId = 1; state.counters = { vsource:0, resistor:0, ground:0, switch:0, opamp:0 }; state.selected = null; state.pendingTerminal = null; state.mouse = null; state.history = []; refresh(); clearResults(); setStatus("Workspace cleared.");
 }
 
 function selectTool(tool) {
@@ -1295,6 +1551,9 @@ function selectTool(tool) {
   else setStatus("Select tool: click a component or wire to edit. Press R to rotate.");
 }
 
+document.getElementById("tabResults").addEventListener("click", () => setDrawerTab("results"));
+document.getElementById("tabOpAmp").addEventListener("click", () => { setDrawerTab("opamp"); renderOpAmpInspector(); });
+
 document.querySelectorAll(".tool").forEach(btn => {
   btn.addEventListener("click", () => selectTool(btn.dataset.tool));
   if (btn.dataset.tool && DEFS[btn.dataset.tool]) { btn.addEventListener("dragstart", ev => { ev.dataTransfer.setData("text/plain", btn.dataset.tool); ev.dataTransfer.effectAllowed = "copy"; }); }
@@ -1303,6 +1562,7 @@ document.querySelectorAll(".tool").forEach(btn => {
 document.getElementById("runBtn").addEventListener("click", () => {
   const btn = document.getElementById("runBtn"); const isRunning = btn.dataset.running === "1";
   if (isRunning) { stopCurrentAnimation(); setStatus("Simulation stopped. Press Run Simulation to run again.", "ok"); return; }
+  setDrawerTab("results");
   const res = simulate(); state.lastResult = res; renderResults(res);
   if (res.ok) { startCurrentAnimation(res); render(); setStatus("Simulation finished: " + res.nodes.length + " node(s) solved. Amber dots show current flow.", "ok"); }
   else { updateRunButton(false); render(); setStatus("Simulation failed: " + res.errors.length + " error(s).", "error"); }
@@ -1340,7 +1600,7 @@ document.getElementById("loadBtn").addEventListener("click", () => {
         const parsed = JSON.parse(event.target.result);
         if (parsed.components && parsed.wires) {
           saveState(); 
-          state.components = parsed.components; state.wires = parsed.wires; state.nextCompId = parsed.nextCompId || 1; state.nextWireId = parsed.nextWireId || 1; state.counters = parsed.counters || { vsource:0, resistor:0, ground:0, switch:0 };
+          state.components = parsed.components; state.wires = parsed.wires; state.nextCompId = parsed.nextCompId || 1; state.nextWireId = parsed.nextWireId || 1; state.counters = parsed.counters || { vsource:0, resistor:0, ground:0, switch:0, opamp:0 };
           state.selected = null; state.pendingTerminal = null; refresh(); clearResults(); setStatus("Circuit loaded successfully.", "ok");
         }
       } catch (err) { setStatus("Invalid circuit file.", "error"); }
