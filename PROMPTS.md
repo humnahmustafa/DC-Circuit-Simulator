@@ -370,7 +370,7 @@ Horizontal toolbar cleanup was intentionally deferred to a later iteration.
 
 ## Prompt
 
-> So I wanted to ask how I will add biasing voltage because there are only three terminals, showing it is something already built in.
+>  So I wanted to ask how I will add biasing voltage because there are only three terminals, showing it is something already built in.
 
 ## What worked
 
@@ -385,3 +385,21 @@ Horizontal toolbar cleanup was intentionally deferred to a later iteration.
 ## End result
 
 ✅ Clear biasing workflow ready for the next iteration.
+## Bug Fix — 4 Op-Amp Chain Fails with "Equations unsolvable"
+
+### Problem
+Placing 4 op-amps in a chain (each wired as a voltage follower: output wired back to − input) and pressing Run Simulation returns:
+> "Equations unsolvable — check op-amp feedback and ideal-source connections."
+
+### Root Cause
+Two issues in `simulate()`:
+
+1. **Matrix size double-count (already attempted fix):**
+   `size` should be `nU + nS + nA` (excluding op-amps), with `totalSize = size + opampCount`. The op-amp virtual-short row is `size + k` and the output-current column is `size + k`.
+
+2. **The real blocker — bad guard in `opamps.forEach`:**
+   ```js
+   if (nOut === nInv || nOut === nNon) {
+     errors.push(o.name + ": output is shorted to an input.");
+     return;
+   }

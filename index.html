@@ -1090,7 +1090,7 @@ function simulate() {
   if (errors.length) return { ok:false, errors, warnings };
 
   const unknowns = nodeList.filter(n => n.id !== gndId); const rowOf = new Map(); unknowns.forEach((n, i) => rowOf.set(n.id, i));
-  const nU = unknowns.length, nS = sources.length, nA = ammeters.length, nO = opamps.length, size = nU + nS + nA + nO;
+  const nU = unknowns.length, nS = sources.length, nA = ammeters.length, nO = opamps.length, size = nU + nS + nA;
   const A = Array.from({ length:size }, () => new Array(size).fill(0)); const z = new Array(size).fill(0);
 
   for (const r of resistors) {
@@ -1128,11 +1128,10 @@ function simulate() {
     const nNon  = nodeIdOf.get(o.id + ":1");
     const nOut  = nodeIdOf.get(o.id + ":2");
     if (nInv === nNon) { errors.push(o.name + ": both inputs on the same node — check wiring."); return; }
-    if (nOut === nInv || nOut === nNon) { errors.push(o.name + ": output is shorted to an input."); return; }
     const iOutVar = rowOf.get(nOut);
     if (iOutVar === undefined) { errors.push(o.name + ": output is connected directly to ground."); return; }
     const curCol = size + k;
-    const row1 = nU + nS + nA + k;
+    const row1 = size + k;
     const iPlus = rowOf.get(nNon);
     const iMinus = rowOf.get(nInv);
     if (iPlus !== undefined) A2[row1][iPlus] += 1;
@@ -1160,8 +1159,7 @@ function simulate() {
       else if (proposed < lower - 1e-9) { limit = lower; side = "lower"; }
       if (limit !== null) {
         clipped.set(o.id, { limit, side, upper, lower });
-        const row = nU + nS + nA + k;
-        A2[row].fill(0);
+        const row = size + k;
         A2[row][outCol] = 1;
         z2[row] = limit;
         changed = true;
