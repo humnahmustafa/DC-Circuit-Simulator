@@ -6,7 +6,7 @@
 <title>DC Circuit Simulator</title>
 <style>
   :root { --bg:#0b1220; --panel:#111c2e; --panel-2:#17243a; --border:#24344f; --text:#e2e8f0; --muted:#8b9ab3; --accent:#38bdf8; --wire:#cbd5e1; --ok:#4ade80; --err:#f87171; --warn:#fbbf24; --grid:#16233a; }
-  :root.light { --bg:#f8fafc; --panel:#ffffff; --panel-2:#f1f5f9; --border:#cbd5e1; --text:#1e293b; --muted:#64748b; --accent:#0284c7; --wire:#475569; --ok:#16a34a; --err:#dc2626; --warn:#d97706; --grid:#e2e8f0; }
+  :root.light { --bg:#56585b; --panel:#d6d3d3; --panel-2:#8c9290; --border:#6c2525; --text:#1e293b; --muted:#64748b; --accent:#0284c7; --wire:#475569; --ok:#16a34a; --err:#dc2626; --warn:#d97706; --grid:#e2e8f0; }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
   body { display:flex; flex-direction:column; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); overflow: hidden; transition: background 0.3s, color 0.3s; }
@@ -220,7 +220,7 @@ function setStatus(msg, kind) { const el = document.getElementById("status"); el
 function fmtUnit(value, unit, digits) {
   digits = digits === undefined ? 4 : digits; if (!isFinite(value)) return "\u2014"; if (Math.abs(value) < 1e-12) return "0 " + unit;
   const abs = Math.abs(value); const table = [[1e9,"G"],[1e6,"M"],[1e3,"k"],[1,""],[1e-3,"m"],[1e-6,"\u00B5"],[1e-9,"n"],[1e-12,"p"]];
-  for (const [factor, prefix] of table) { if (abs >= factor) { const v = value / factor; return Number(v.toFixed(digits)).toString() + " " + prefix + unit; } } return value.toExponential(2) + " " + unit;
+  for (const [factor, prefix] of table) { if (abs >= factor * 0.999999) { const v = value / factor; return Number(v.toFixed(digits)).toString() + " " + prefix + unit; } } return value.toExponential(2) + " " + unit;
 }
 function rotateOffset(x, y, angleDeg) { const a = ((angleDeg % 360) + 360) % 360; switch (a) { case 90: return { x:-y, y: x }; case 180: return { x:-x, y:-y }; case 270: return { x: y, y:-x }; default: return { x: x, y: y }; } }
 function svgPoint(evt) { 
@@ -271,6 +271,30 @@ function pointOnSegment(p, a, b) {
   if (dot < -1e-6) return false;
   if (dot > abx * abx + aby * aby + 1e-6) return false;
   return true;
+}
+
+// A straight wire running through both terminals of a two-terminal part is hidden
+// under its symbol and would short it. Cut out the covered section.
+function cutWiresUnderComponents() {
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const c of state.components) {
+      if (DEFS[c.type].terminals.length !== 2) continue;
+      const k0 = c.id + ":0", k1 = c.id + ":1";
+      const p0 = terminalInfo(k0).pos, p1 = terminalInfo(k1).pos;
+      for (const w of state.wires.slice()) {
+        const a = endpointPos(w.from), b = endpointPos(w.to);
+        if (!a || !b || !pointOnSegment(p0, a, b) || !pointOnSegment(p1, a, b)) continue;
+        const dist = p => Math.hypot(p.x - a.x, p.y - a.y);
+        const [near, far] = dist(p0) < dist(p1) ? [k0, k1] : [k1, k0];
+        state.wires = state.wires.filter(x => x !== w);
+        addWire(w.from, near);
+        addWire(far, w.to);
+        changed = true;
+      }
+    }
+  }
 }
 
 function buildNodeTopology() {
@@ -922,7 +946,7 @@ function drawOverlay() {
   }
 }
 
-function refresh() { render(); renderProps(); renderOpAmpInspector(); }
+function refresh() { cutWiresUnderComponents(); render(); renderProps(); renderOpAmpInspector(); }
 
 function handleEndpointClick(key) {
   if (state.pendingTerminal === null) { 
@@ -1079,6 +1103,11 @@ function simulate() {
   const adjacency = new Map(); nodeList.forEach(n => adjacency.set(n.id, new Set()));
   for (const c of state.components) {
     if (DEFS[c.type].terminals.length < 2) continue;
+    if (c.type === "opamp") {
+      const out = nodeIdOf.get(c.id + ":2");
+      adjacency.get(out).add(gndId); adjacency.get(gndId).add(out);
+      continue;
+    }
     const a = nodeIdOf.get(c.id + ":0"), b = nodeIdOf.get(c.id + ":1"); if (a === b) continue;
     adjacency.get(a).add(b); adjacency.get(b).add(a);
   }
@@ -1140,6 +1169,8 @@ function simulate() {
     A2[iOutVar][curCol] += 1;
   });
 
+  if (errors.length) return { ok:false, errors, warnings };
+
   const clipped = new Map();
   let solution = solveLinearSystem(A2, z2);
   if (!solution) return { ok:false, errors:["Equations unsolvable — check op-amp feedback and ideal-source connections."], warnings };
@@ -1160,6 +1191,7 @@ function simulate() {
       if (limit !== null) {
         clipped.set(o.id, { limit, side, upper, lower });
         const row = size + k;
+        A2[row].fill(0);
         A2[row][outCol] = 1;
         z2[row] = limit;
         changed = true;
@@ -1173,7 +1205,8 @@ function simulate() {
   const voltage = new Map(); for (const n of nodeList) voltage.set(n.id, n.id === gndId ? 0 : solution[rowOf.get(n.id)]);
   const nodesOut = nodeList.map(n => ({ name:"N" + n.id, isGround:n.id === gndId, voltage:voltage.get(n.id), terminals:n.terminals.map(endpointLabel) }));
 
-  const resistorCurrents = new Map(); const sourceCurrents = new Map();
+  const resistorCurrents = new Map(); const sourceCurrents = new Map(); const opampCurrents = new Map();
+  opamps.forEach((o, k) => { opampCurrents.set(o.id, -solution[size + k]); });
   for (const r of resistors) { const a = nodeIdOf.get(r.id + ":0"), b = nodeIdOf.get(r.id + ":1"); resistorCurrents.set(r.id, (voltage.get(a) - voltage.get(b)) / r.value); }
   sources.forEach((s, k) => { sourceCurrents.set(s.id, solution[nU + k]); });
   ammeters.forEach((a, k) => { sourceCurrents.set(a.id, solution[nU + nS + k]); });
@@ -1193,7 +1226,7 @@ function simulate() {
       c.lastOutV = vOut;
       c.lastInDiff = inDiff;
       const opampIndex = opamps.indexOf(c);
-      const outI = solution[size + opampIndex];
+      const outI = -solution[size + opampIndex];   // positive = out of the output pin
       c.lastOutI = outI;
       const clip = clipped.get(c.id);
       c.lastClipped = !!clip;
@@ -1246,7 +1279,7 @@ function simulate() {
     warnings,
     nodes: nodesOut,
     components: compsOut,
-    rawCurrents: { resistors: resistorCurrents, sources: sourceCurrents },
+    rawCurrents: { resistors: resistorCurrents, sources: sourceCurrents, opamps: opampCurrents },
     endpointToNodeId
   };
 
@@ -1273,6 +1306,7 @@ function currentOutOfTerminal(compId, termIndex, rawCurrents) {
     const J = rawCurrents.sources.get(compId) || 0;
     return termIndex === 0 ? J : -J;
   }
+  if (c.type === "opamp" && termIndex === 2) return rawCurrents.opamps.get(compId) || 0;
   return 0;
 }
 
@@ -1399,6 +1433,26 @@ function routeCurrentsThroughWires(res) {
       supply.remaining -= amount;
       demand.remaining -= amount;
     }
+
+    // Anything left over returns through ground (op-amp supply current).
+    const grounds = state.components.filter(c => c.type === "ground").map(c => c.id + ":0");
+    for (const [list, isSupply] of [[supplies, true], [demands, false]]) {
+      for (const item of list) {
+        if (item.remaining <= 1e-12) continue;
+        let path = null;
+        for (const g of grounds) {
+          if (endpointToNodeId.get(g) !== nodeId) continue;
+          const found = isSupply ? findPath(item.key, g, nodeId) : findPath(g, item.key, nodeId);
+          if (found && (!path || found.length < path.length)) path = found;
+        }
+        for (const step of path || []) {
+          const targetMap = step.edge.type === "wire" ? wireCurrents :
+                            step.edge.type === "switch" ? switchCurrents : null;
+          if (!targetMap) continue;
+          targetMap.set(step.edge.id, (targetMap.get(step.edge.id) || 0) + (step.forward ? item.remaining : -item.remaining));
+        }
+      }
+    }
   }
 
   return { wireCurrents, switchCurrents };
@@ -1434,10 +1488,10 @@ function buildFlowSegments(res) {
     else if (c.type === "vsource" || c.type === "ammeter") current01 = -(rc.sources.get(c.id) || 0);
     else if (c.type === "switch" && c.isClosed) current01 = routed.switchCurrents.get(c.id) || 0;
     else if (c.type === "opamp" && c.lastOutI !== undefined) {
-      const a = terminalInfo(c.id + ":2");
-      const b = terminalInfo(c.id + ":0");
-      if (a && b && Math.abs(c.lastOutI) > 1e-12) {
-        addSegment(c.lastOutI > 0 ? [a.pos, b.pos] : [b.pos, a.pos], Math.abs(c.lastOutI));
+      const out = terminalInfo(c.id + ":2");
+      if (out && Math.abs(c.lastOutI) > 1e-12) {
+        const tip = { x: out.pos.x - out.dir.x * 20, y: out.pos.y - out.dir.y * 20 };
+        addSegment(c.lastOutI > 0 ? [tip, out.pos] : [out.pos, tip], Math.abs(c.lastOutI));
       }
       continue;
     }

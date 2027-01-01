@@ -403,3 +403,29 @@ Two issues in `simulate()`:
      errors.push(o.name + ": output is shorted to an input.");
      return;
    }
+
+# prompts.md
+
+## Bug Fix 1 — Op-Amp feedback resistor reported as short-circuited
+
+**Prompt:**
+> The op-amp works in follower mode (out wired directly to −), but when I add a feedback resistor `R2` between `out` and `−`, the simulation says `R2 is short-circuited` and `Vout = 0 V`. The node table shows `U2.−`, `U2.out`, `R2.a`, and `R2.b` all on the same node. Fix this.
+
+**Problem:**
+`buildNodeTopology()` uses `pointOnSegment()` to union any terminal that lies on a wire segment. The feedback wire runs along the same grid corners as the resistor's own pins, so `R2.a`, `R2.b`, `U2.−`, and `U2.out` collapsed into one node. `simulate()` then saw `a === b` for `R2` and skipped it.
+
+**Fix:**
+In `buildNodeTopology()`, skip the `pointOnSegment` merge when the terminal belongs to the same component as either wire endpoint (except the exact endpoint itself). This prevents a wire from shorting a component's own two terminals.
+
+---
+
+## Bug Fix 2 — Resistor value appeared hardcoded to 1 kΩ
+
+**Prompt:**
+> It worked for `R1 = R2 = 1 kΩ`, but when I change the resistor value it doesn't change the result.
+
+**Problem:**
+Not hardcoded — `R2` was short-circuited (Bug Fix 1), so `simulate()` skipped stamping it. Changing its value had no effect because it was never in the MNA matrix.
+
+**Fix:**
+Same fix as Bug Fix 1. Once `R2` sits on two distinct nodes, its value is stamped normally and changing it updates `Vout` and branch currents on the next run.
