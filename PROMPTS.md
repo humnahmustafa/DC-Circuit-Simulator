@@ -447,3 +447,31 @@ Same fix as Bug Fix 1. Once `R2` sits on two distinct nodes, its value is stampe
 - Light Mode matches the requested "Warm Paper & Slate" palette exactly.
 - Wires, outlines, and labels have strong contrast on the light canvas.
 - Dark Mode variables and all layout/logic remain untouched.
+## Theme Update — Light Mode Palette Matched to 5-Stripe Reference
+
+**Prompt:**
+> Update the Light Mode palette to match the 5-stripe reference image:
+> 1. Slate `#55646B`
+> 2. Sage Gray `#C5C8BE`
+> 3. Warm Cream `#F6F1E3`
+> 4. Warm Sand `#D5B391`
+> 5. Warm Clay `#B48B6E`
+> Make it cohesive across canvas, panels, buttons, borders, wire rendering, and text labels while keeping Dark Mode untouched.
+
+**What was done:**
+- Replaced `:root.light` variables with the Warm Paper & Slate palette derived from the 5 stripes.
+- Canvas background -> `#F6F1E3` (Warm Cream); grid -> `#E4DEC9`.
+- Panels/header/toolbar/sidebar -> `#EAE5D6`; cards/buttons -> `#F6F1E3`.
+- Borders/dividers -> `#C5C8BE` (Sage Gray).
+- Primary text -> `#2A3136`; muted text -> `#667277`.
+- Active tool / primary accent -> `#55646B` (Slate).
+- Wires and component outlines -> `#3B464C`; labels -> `#2A3136`.
+- Warm Sand (`#D5B391`) and Clay (`#B48B6E`) used for hover/secondary highlights.
+- Flow dots kept at rich amber `#D97706`.
+- Success/warning/error banners recolored to soft light-mode equivalents.
+- Dark Mode variables and all layout/logic untouched.
+
+**Result:**
+- Light Mode now matches the reference stripes (Slate, Sage Gray, Warm Cream, Warm Sand, Warm Clay).
+- Strong contrast for wires, grid, component labels, and node badges.
+- Consistent warm-paper feel across canvas and UI chrome.

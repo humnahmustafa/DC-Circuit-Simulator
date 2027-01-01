@@ -6,41 +6,66 @@
 <title>DC Circuit Simulator</title>
 <style>
   :root { --bg:#0b1220; --panel:#111c2e; --panel-2:#17243a; --border:#24344f; --text:#e2e8f0; --muted:#8b9ab3; --accent:#38bdf8; --wire:#cbd5e1; --ok:#4ade80; --err:#f87171; --warn:#fbbf24; --grid:#16233a; --ok-bg:#052e1a; --ok-border:#166534; --ok-text:#86efac; --warn-bg:#331f04; --warn-border:#92400e; --warn-text:#fcd34d; --err-bg:#3a0d0d; --err-border:#991b1b; --err-text:#fca5a5; --primary-bg:#0e7490; --primary-border:#0891b2; --primary-hover:#0891b2; --primary-run-bg:#b91c1c; --primary-run-border:#dc2626; --primary-run-hover:#dc2626; --danger-bg:#7f1d1d; --danger-border:#991b1b; --danger-hover:#991b1b; --dot:#d97706; --dot-glow:#d97706; --btn-text:#e2e8f0; }
-  :root.light {
-    --bg:#F8F9FA;
-    --grid:#E5E7EB;
-    --panel:#F1F3F5;
-    --panel-2:#FFFFFF;
-    --border:#D1D5DB;
-    --text:#1E293B;
-    --muted:#64748B;
-    --accent:#0284C7;
-    --wire:#334155;
+   :root.light {
+    /* Warm Paper & Slate palette sampled from the 5-stripe reference */
+    --bg:#F6F1E3;           /* Warm cream paper (center stripe) */
+    --grid:#E4DEC9;         /* Subtle warm grid lines */
+    --panel:#EAE5D6;        /* Warm panel background */
+    --panel-2:#F6F1E3;      /* Cards / default buttons (cream) */
+    --border:#C5C8BE;       /* Sage-gray border (stripe 2) */
+    --text:#2A3136;         /* Deep slate text for crisp contrast */
+    --muted:#667277;        /* Muted slate-gray */
+    --accent:#55646B;       /* Slate accent (stripe 1) */
+    --wire:#3B464C;         /* Dark slate wires (never blend) */
+
     --ok:#166534;
-    --err:#DC2626;
-    --warn:#D97706;
+    --err:#B91C1C;
+    --warn:#B45309;
+
     --ok-bg:#DCFCE7;
     --ok-border:#86EFAC;
     --ok-text:#166534;
+
     --warn-bg:#FEF3C7;
-    --warn-border:#F59E0B;
+    --warn-border:#D5B391;  /* Warm sand border (stripe 4) */
     --warn-text:#92400E;
+
     --err-bg:#FEE2E2;
     --err-border:#FCA5A5;
     --err-text:#991B1B;
-    --primary-bg:#0284C7;
-    --primary-border:#0284C7;
-    --primary-hover:#0369A1;
-    --primary-run-bg:#DC2626;
-    --primary-run-border:#DC2626;
-    --primary-run-hover:#B91C1C;
-    --danger-bg:#DC2626;
-    --danger-border:#DC2626;
-    --danger-hover:#B91C1C;
-    --dot:#D97706;
+
+    --primary-bg:#55646B;   /* Slate primary (stripe 1) */
+    --primary-border:#55646B;
+    --primary-hover:#435057;
+
+    --primary-run-bg:#B91C1C;
+    --primary-run-border:#B91C1C;
+    --primary-run-hover:#991B1B;
+
+    --danger-bg:#B91C1C;
+    --danger-border:#B91C1C;
+    --danger-hover:#991B1B;
+
+    --dot:#D97706;          /* Rich amber dots */
     --dot-glow:#D97706;
-    --btn-text:#FFFFFF;
+    --btn-text:#F6F1E3;     /* Cream text on slate buttons */
   }
+    :root.light button:hover { background:#D5B391; color:#2A3136; }
+  :root.light .tool.active { background:var(--accent); color:var(--btn-text); border-color:var(--accent); }
+  :root.light .drawer-tabs { background:#EAE5D6; }
+  :root.light .drawer-tab.active { background:#F6F1E3; color:var(--accent); }
+  :root.light .comp-label { fill:#2A3136; }
+  :root.light .sym-body { fill:#EAE5D6; stroke:#55646B; }
+  :root.light .sym-text { fill:#3B464C; }
+  :root.light .node-label-bg { fill:#F6F1E3; stroke:#55646B; }
+  :root.light .node-label-text { fill:#55646B; }
+  :root.light .value-stack-bg { fill:#F6F1E3; stroke:#166534; }
+  :root.light .value-stack-text { fill:#166534; }
+    :root.light .drawer-tab:hover { background:#D5B391; color:#2A3136; }
+  :root.light .props-bar { background:#EAE5D6; border-bottom-color:#C5C8BE; }
+  :root.light .toolbar { background:#EAE5D6; border-bottom-color:#C5C8BE; }
+  :root.light header { background:#EAE5D6; border-bottom-color:#C5C8BE; }
+  :root.light aside.results-panel { background:#EAE5D6; border-left-color:#C5C8BE; }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
   body { display:flex; flex-direction:column; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); overflow: hidden; transition: background 0.3s, color 0.3s; }
