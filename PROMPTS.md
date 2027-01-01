@@ -429,3 +429,21 @@ Not hardcoded — `R2` was short-circuited (Bug Fix 1), so `simulate()` skipped 
 
 **Fix:**
 Same fix as Bug Fix 1. Once `R2` sits on two distinct nodes, its value is stamped normally and changing it updates `Vout` and branch currents on the next run.
+
+## Theme Update — Light Mode "Warm Paper & Slate"
+
+**Prompt:**
+> Replace the beige/tan light mode palette with a low-glare "Warm Paper & Slate" light theme using exact hex values: canvas `#F8F9FA`, grid `#E5E7EB`, panels `#F1F3F5`, borders `#D1D5DB`, buttons `#FFFFFF` with `#D1D5DB` border (hover `#E2E8F0`), text `#1E293B`, muted `#64748B`, accent `#0284C7`, danger `#DC2626`, success banner `#DCFCE7`/`#166534`/`#86EFAC`. Ensure canvas wires/outlines are `#334155`, labels `#1E293B`, flow dots `#D97706`. Do not touch Dark Mode or layout.
+
+**What was done:**
+- Replaced `:root.light` CSS variables with the exact hex palette.
+- Added theme-specific variables for success/warn/error banners, primary/danger buttons, and flow dots so Light Mode doesn't reuse Dark Mode colors.
+- Changed `.comp-label` fill from `var(--muted)` to `var(--text)` so labels use `#1E293B` in light mode.
+- `.wire-line` and `.lead` already use `var(--wire)` → now `#334155` in light mode.
+- Tool buttons/cards use `var(--panel-2)` (`#FFFFFF`) + `var(--border)` (`#D1D5DB`); hover uses `#E2E8F0` in light mode only.
+- Theme toggle now calls `render()` so canvas colors refresh immediately.
+
+**Result:**
+- Light Mode matches the requested "Warm Paper & Slate" palette exactly.
+- Wires, outlines, and labels have strong contrast on the light canvas.
+- Dark Mode variables and all layout/logic remain untouched.

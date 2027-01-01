@@ -5,8 +5,42 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>DC Circuit Simulator</title>
 <style>
-  :root { --bg:#0b1220; --panel:#111c2e; --panel-2:#17243a; --border:#24344f; --text:#e2e8f0; --muted:#8b9ab3; --accent:#38bdf8; --wire:#cbd5e1; --ok:#4ade80; --err:#f87171; --warn:#fbbf24; --grid:#16233a; }
-  :root.light { --bg:#56585b; --panel:#d6d3d3; --panel-2:#8c9290; --border:#6c2525; --text:#1e293b; --muted:#64748b; --accent:#0284c7; --wire:#475569; --ok:#16a34a; --err:#dc2626; --warn:#d97706; --grid:#e2e8f0; }
+  :root { --bg:#0b1220; --panel:#111c2e; --panel-2:#17243a; --border:#24344f; --text:#e2e8f0; --muted:#8b9ab3; --accent:#38bdf8; --wire:#cbd5e1; --ok:#4ade80; --err:#f87171; --warn:#fbbf24; --grid:#16233a; --ok-bg:#052e1a; --ok-border:#166534; --ok-text:#86efac; --warn-bg:#331f04; --warn-border:#92400e; --warn-text:#fcd34d; --err-bg:#3a0d0d; --err-border:#991b1b; --err-text:#fca5a5; --primary-bg:#0e7490; --primary-border:#0891b2; --primary-hover:#0891b2; --primary-run-bg:#b91c1c; --primary-run-border:#dc2626; --primary-run-hover:#dc2626; --danger-bg:#7f1d1d; --danger-border:#991b1b; --danger-hover:#991b1b; --dot:#d97706; --dot-glow:#d97706; --btn-text:#e2e8f0; }
+  :root.light {
+    --bg:#F8F9FA;
+    --grid:#E5E7EB;
+    --panel:#F1F3F5;
+    --panel-2:#FFFFFF;
+    --border:#D1D5DB;
+    --text:#1E293B;
+    --muted:#64748B;
+    --accent:#0284C7;
+    --wire:#334155;
+    --ok:#166534;
+    --err:#DC2626;
+    --warn:#D97706;
+    --ok-bg:#DCFCE7;
+    --ok-border:#86EFAC;
+    --ok-text:#166534;
+    --warn-bg:#FEF3C7;
+    --warn-border:#F59E0B;
+    --warn-text:#92400E;
+    --err-bg:#FEE2E2;
+    --err-border:#FCA5A5;
+    --err-text:#991B1B;
+    --primary-bg:#0284C7;
+    --primary-border:#0284C7;
+    --primary-hover:#0369A1;
+    --primary-run-bg:#DC2626;
+    --primary-run-border:#DC2626;
+    --primary-run-hover:#B91C1C;
+    --danger-bg:#DC2626;
+    --danger-border:#DC2626;
+    --danger-hover:#B91C1C;
+    --dot:#D97706;
+    --dot-glow:#D97706;
+    --btn-text:#FFFFFF;
+  }
   * { box-sizing: border-box; }
   html, body { height: 100%; margin: 0; }
   body { display:flex; flex-direction:column; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); overflow: hidden; transition: background 0.3s, color 0.3s; }
@@ -14,19 +48,20 @@
   header h1 { font-size:16px; margin:0; letter-spacing:.3px; white-space:nowrap; }
   .spacer { flex:1; }
   button { font:inherit; font-size:13px; padding:7px 12px; border-radius:8px; border:1px solid var(--border); background:var(--panel-2); color:var(--text); cursor:pointer; transition:background .15s, border-color .15s, color .15s; }
-  button:hover { background:var(--border); }
-  button.primary { background:#0e7490; border-color:#0891b2; font-weight:600; color: #fff;}
-  button.primary:hover { background:#0891b2; }
-  button.primary.running { background:#b91c1c; border-color:#dc2626; }
-  button.primary.running:hover { background:#dc2626; }
-  button.danger { background:#7f1d1d; border-color:#991b1b; color: #fff;}
-  button.danger:hover { background:#991b1b; }
+  button:hover { background:#E2E8F0; }
+  :root:not(.light) button:hover { background:var(--border); }
+  button.primary { background:var(--primary-bg); border-color:var(--primary-border); font-weight:600; color: var(--btn-text);}
+  button.primary:hover { background:var(--primary-hover); }
+  button.primary.running { background:var(--primary-run-bg); border-color:var(--primary-run-border); }
+  button.primary.running:hover { background:var(--primary-run-hover); }
+  button.danger { background:var(--danger-bg); border-color:var(--danger-border); color: #fff;}
+  button.danger:hover { background:var(--danger-hover); }
   .zoom-controls { display:flex; gap:4px; margin-right:8px; }
   .zoom-controls button { padding: 7px 10px; }
   .toolbar { display:flex; align-items:center; gap:8px; padding:8px 16px; background:var(--panel); border-bottom:1px solid var(--border); flex:0 0 auto; overflow-x:auto; z-index: 10; }
   .toolbar-label { font-size:11px; text-transform:uppercase; letter-spacing:1.2px; color:var(--muted); margin-right:4px; white-space:nowrap; }
   .tool { white-space:nowrap; padding:8px 14px; }
-  .tool.active { border-color:var(--accent); background:var(--accent); color:#fff; }
+  .tool.active { border-color:var(--accent); background:var(--accent); color:var(--btn-text); }
   .props-bar { display:flex; align-items:center; gap:12px; padding:8px 16px; background:var(--panel-2); border-bottom:1px solid var(--border); flex:0 0 auto; min-height:48px; overflow-x:auto; z-index: 10; }
   .props-bar .muted { color:var(--muted); font-size:12px; white-space:nowrap; }
   .props-bar .prop-label { font-size:13px; color:var(--accent); font-weight:600; white-space:nowrap; }
@@ -44,7 +79,7 @@
   .lead { stroke:var(--wire); stroke-width:3; stroke-linecap:round; fill:none; }
   .sym-body { fill:var(--panel); stroke:var(--accent); stroke-width:2.5; }
   .sym-text { fill:var(--accent); font-size:15px; font-weight:700; font-family:system-ui, sans-serif; user-select: none;}
-  .comp-label { fill:var(--muted); font-size:12px; font-family:ui-monospace, "Cascadia Code", monospace; pointer-events:none; }
+  .comp-label { fill:var(--text); font-size:12px; font-family:ui-monospace, "Cascadia Code", monospace; pointer-events:none; }
   .terminal { fill:var(--panel); stroke:var(--accent); stroke-width:2; cursor:crosshair; }
   .terminal:hover, .terminal.hot { fill:var(--accent); }
   .terminal-pending { fill:none; stroke:var(--warn); stroke-width:2.5; pointer-events:none; }
@@ -66,7 +101,7 @@
   .toolbar-toggles { margin-left:auto; display:flex; align-items:center; gap:14px; }
   .component.selected .sym-body { stroke:var(--warn); }
   .component.selected .lead { stroke:var(--warn); }
-  .flow-dot { fill:#d97706; filter: drop-shadow(0 0 4px #d97706); pointer-events:none; }
+  .flow-dot { fill:var(--dot); filter: drop-shadow(0 0 4px var(--dot-glow)); pointer-events:none; }
   .ghost { opacity: 0.5; pointer-events: none; }
   .ghost.invalid .sym-body { stroke: var(--err); }
   .ghost.invalid .lead { stroke: var(--err); }
@@ -94,9 +129,9 @@
   #results td.small { color:var(--muted); font-size:10.5px; }
   .msg { border-radius:8px; padding:8px 10px; margin-bottom:8px; font-size:12px; line-height:1.5; }
   .msg ul { margin:4px 0 0; padding-left:18px; }
-  .msg.ok { background:#052e1a; border:1px solid #166534; color:#86efac; }
-  .msg.warn { background:#331f04; border:1px solid #92400e; color:#fcd34d; }
-  .msg.error { background:#3a0d0d; border:1px solid #991b1b; color:#fca5a5; }
+  .msg.ok { background:var(--ok-bg); border:1px solid var(--ok-border); color:var(--ok-text); }
+  .msg.warn { background:var(--warn-bg); border:1px solid var(--warn-border); color:var(--warn-text); }
+  .msg.error { background:var(--err-bg); border:1px solid var(--err-border); color:var(--err-text); }
   .tag { display:inline-block; background:var(--accent); color:#fff; border-radius:4px; padding:0 5px; font-size:9.5px; vertical-align:middle; }
   .hint { color:var(--muted); font-size:12px; line-height:1.5; margin:0 0 10px; }
   footer { flex:0 0 auto; padding:6px 16px; font-size:12px; background:var(--panel); border-top:1px solid var(--border); color:var(--muted); min-height:28px; z-index: 10;}
@@ -273,8 +308,6 @@ function pointOnSegment(p, a, b) {
   return true;
 }
 
-// A straight wire running through both terminals of a two-terminal part is hidden
-// under its symbol and would short it. Cut out the covered section.
 function cutWiresUnderComponents() {
   let changed = true;
   while (changed) {
@@ -1226,7 +1259,7 @@ function simulate() {
       c.lastOutV = vOut;
       c.lastInDiff = inDiff;
       const opampIndex = opamps.indexOf(c);
-      const outI = -solution[size + opampIndex];   // positive = out of the output pin
+      const outI = -solution[size + opampIndex];
       c.lastOutI = outI;
       const clip = clipped.get(c.id);
       c.lastClipped = !!clip;
@@ -1434,7 +1467,6 @@ function routeCurrentsThroughWires(res) {
       demand.remaining -= amount;
     }
 
-    // Anything left over returns through ground (op-amp supply current).
     const grounds = state.components.filter(c => c.type === "ground").map(c => c.id + ":0");
     for (const [list, isSupply] of [[supplies, true], [demands, false]]) {
       for (const item of list) {
@@ -1667,6 +1699,7 @@ document.getElementById("themeBtn").addEventListener("click", () => {
   root.classList.toggle("light");
   const isLight = root.classList.contains("light");
   document.getElementById("themeBtn").textContent = isLight ? "☀️ Light Mode" : "🌙 Dark Mode";
+  render();
 });
 
 document.getElementById("zoomInBtn").addEventListener("click", () => {
