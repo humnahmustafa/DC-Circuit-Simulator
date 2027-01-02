@@ -143,7 +143,6 @@
   .opamp-panel label { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.6px; display:block; margin-bottom:4px; }
   .opamp-panel select, .opamp-panel input { font:inherit; font-size:13px; padding:6px 9px; border-radius:6px; border:1px solid var(--border); background:var(--panel-2); color:var(--text); width:100%; }
   .opamp-panel select:focus, .opamp-panel input:focus { outline:2px solid var(--accent); outline-offset:-1px; }
-  .opamp-rail-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   .opamp-panel .unit { color:var(--muted); font-size:11px; }
   #results { font-size:12.5px; }
   #results h3 { font-size:11px; text-transform:uppercase; letter-spacing:1px; color:var(--muted); margin:16px 0 6px; }
@@ -413,19 +412,26 @@ function buildNodeTopology() {
   return { uf, termKeys, nodeIdOf, nodeList, grounds };
 }
 
+// Op-amp models: "ideal" (unlimited) or "bounded" (ideal inside, clipped at ±bound).
+function opAmpModelOf(c) {
+  if (!c.icModel || c.icModel === "lm741") c.icModel = "bounded";  // migrate legacy LM741 -> bounded
+  if (c.icModel !== "ideal" && c.icModel !== "bounded") c.icModel = "ideal";
+  return c.icModel;
+}
+function opAmpBoundOf(c) {
+  const b = Number(c.outputBound);
+  return isFinite(b) && b > 0 ? b : 12;
+}
 function opAmpModelTag(c) {
-  if (!c.icModel || c.icModel === "mcp6002") c.icModel = "ideal";
-  return c.icModel === "lm741" ? "LM741" : "Ideal";
+  const m = opAmpModelOf(c);
+  return m === "bounded" ? "Ideal \u00B1" + opAmpBoundOf(c) + "V" : "Ideal";
 }
 
 function componentLabelText(c) {
   if (c.type === "ground") return c.name;
   if (c.type === "resistor") return c.name + " = " + fmtUnit(c.value, "\u03A9");
   if (c.type === "switch") return c.name + (c.isClosed ? " (Closed)" : " (Open)");
-  if (c.type === "opamp") {
-    const modelTag = opAmpModelTag(c);
-    return c.name + " (" + modelTag + ")";
-  }
+  if (c.type === "opamp") return c.name + " (" + opAmpModelTag(c) + ")";
   if (c.type === "ammeter" || c.type === "voltmeter") {
     const t = document.getElementById("valuesToggle");
     const showVal = t && t.checked;
@@ -849,7 +855,7 @@ function newComponent(type, gx, gy) {
   while (state.components.some(c => c.type === type && c.name === def.prefix + count)) count++;
   state.counters[type] = count;
   const c = { id: "c" + (state.nextCompId++), type, gx, gy, name: def.prefix + count, value: def.defaultValue, rotation: 0, isClosed: false };
-  if (type === "opamp") { c.icModel = "ideal"; c.supplyHigh = 15; c.supplyLow = -15; }
+  if (type === "opamp") { c.icModel = "ideal"; c.outputBound = 12; }
   state.components.push(c); 
   return c;
 }
@@ -1050,30 +1056,32 @@ function renderOpAmpInspector() {
   const sel = state.selected;
   const c = sel && sel.kind === "component" ? compById(sel.id) : null;
   if (!c || c.type !== "opamp") {
-    box.innerHTML = '<p class="hint">Select an Op-Amp on the canvas to choose its IC model and supply rails.</p>';
+    box.innerHTML = '<p class="hint">Select an Op-Amp on the canvas to choose its model.</p>';
     return;
   }
-  if (!c.icModel || c.icModel === "mcp6002") c.icModel = "ideal";
-  if (!Number.isFinite(c.supplyHigh)) c.supplyHigh = 15;
-  if (!Number.isFinite(c.supplyLow)) c.supplyLow = -15;
+  const model = opAmpModelOf(c);
+  const bound = opAmpBoundOf(c);
   const models = {
-    ideal: { label:"Ideal Op-Amp", info:"Theoretical Ideal Op-Amp | Process: N/A | Supply: Unlimited | Max Output Swing: Unlimited (No clipping)." },
-    lm741: { label:"LM741 (Standard Bipolar)", info:"LM741 General Purpose | Process: Standard Bipolar (BJT) | Typical Supply: ±15V | Output Swing: Stops ~3V short of supply rails (e.g., ±12V max on ±15V supply)." },
+    ideal: {
+      label: "Ideal Op-Amp (unlimited)",
+      info: "Theoretical Ideal Op-Amp | Infinite open-loop gain | Zero input current | Unlimited output swing (no clipping)."
+    },
+    bounded: {
+      label: "Ideal Op-Amp (±" + bound + " V output limit)",
+      info: "Ideal Op-Amp inside the linear range (V+ = V−, zero input current). Output is clamped at ±" + bound + " V. You choose the bound below."
+    }
   };
-  const selectedModel = models[c.icModel] || models.ideal;
+  const selectedModel = models[model] || models.ideal;
   let html = '<div class="opamp-panel">';
   html += '<h2>' + esc(c.name) + ' — Op-Amp IC</h2>';
-  html += '<div><label for="icModelSelect">Select Op-Amp IC</label><select id="icModelSelect">' +
-    '<option value="ideal"' + (c.icModel === "ideal" ? ' selected' : '') + '>Ideal Op-Amp</option>' +
-    '<option value="lm741"' + (c.icModel === "lm741" ? ' selected' : '') + '>LM741 (Standard Bipolar)</option>' +
+  html += '<div><label for="icModelSelect">Select Op-Amp Model</label><select id="icModelSelect">' +
+    '<option value="ideal"' + (model === "ideal" ? ' selected' : '') + '>Ideal Op-Amp (unlimited)</option>' +
+    '<option value="bounded"' + (model === "bounded" ? ' selected' : '') + '>Ideal Op-Amp (bounded)</option>' +
     '</select></div>';
-  html += '<div class="chip-specs"><b>Datasheet / Chip Specs</b><span>' + selectedModel.info + '</span></div>';
-  if (c.icModel !== "ideal") {
-    html += '<div class="opamp-rail-grid">';
-    html += '<div><label for="supplyHighInput">Positive rail (V+)</label><input type="number" id="supplyHighInput" value="' + c.supplyHigh + '" step="0.1"><span class="unit">Volts</span></div>';
-    html += '<div><label for="supplyLowInput">Negative rail (V−)</label><input type="number" id="supplyLowInput" value="' + c.supplyLow + '" step="0.1"><span class="unit">Volts</span></div>';
-    html += '</div>';
-    html += '<p class="hint" style="margin:0;">Output limits: V+ − 3 V and V− + 3 V (typical LM741 headroom).</p>';
+  html += '<div class="chip-specs"><b>Model Specs</b><span>' + selectedModel.info + '</span></div>';
+  if (model === "bounded") {
+    html += '<div><label for="outputBoundInput">Output Bound (±V)</label><input type="number" id="outputBoundInput" value="' + bound + '" step="0.5" min="0.1"><span class="unit">Volts</span></div>';
+    html += '<p class="hint" style="margin:0;">Output will be clamped at +' + bound + ' V and −' + bound + ' V. Inside that range the op-amp behaves ideally.</p>';
   } else {
     html += '<p class="hint" style="margin:0;">Ideal model: infinite open-loop gain, zero input current, zero offset, and no output clipping.</p>';
   }
@@ -1083,20 +1091,14 @@ function renderOpAmpInspector() {
   const modelSelect = document.getElementById("icModelSelect");
   if (modelSelect) modelSelect.addEventListener("change", () => {
     c.icModel = modelSelect.value;
-    if (c.icModel === "lm741") { c.supplyHigh = 15; c.supplyLow = -15; }
+    if (c.icModel === "bounded" && !(Number(c.outputBound) > 0)) c.outputBound = 12;
     clearResults(); refresh();
   });
-  const highInput = document.getElementById("supplyHighInput");
-  if (highInput) highInput.addEventListener("change", () => {
-    const v = Number(highInput.value);
-    if (Number.isFinite(v) && v > c.supplyLow) { c.supplyHigh = v; clearResults(); }
-    else { highInput.value = c.supplyHigh; }
-  });
-  const lowInput = document.getElementById("supplyLowInput");
-  if (lowInput) lowInput.addEventListener("change", () => {
-    const v = Number(lowInput.value);
-    if (Number.isFinite(v) && v < c.supplyHigh) { c.supplyLow = v; clearResults(); }
-    else { lowInput.value = c.supplyLow; }
+  const boundInput = document.getElementById("outputBoundInput");
+  if (boundInput) boundInput.addEventListener("change", () => {
+    const v = Number(boundInput.value);
+    if (Number.isFinite(v) && v > 0) { c.outputBound = v; clearResults(); refresh(); }
+    else { boundInput.value = opAmpBoundOf(c); }
   });
 }
 
@@ -1236,18 +1238,17 @@ function simulate() {
     let changed = false;
     for (let k = 0; k < opamps.length; k++) {
       const o = opamps[k];
-      if (o.icModel === "ideal" || clipped.has(o.id)) continue;
+      if (opAmpModelOf(o) !== "bounded" || clipped.has(o.id)) continue;
       const outNode = nodeIdOf.get(o.id + ":2");
       const outCol = rowOf.get(outNode);
       const proposed = solution[outCol];
-      const hi = Number(o.supplyHigh), lo = Number(o.supplyLow);
-      const upper = hi - 3;
-      const lower = lo + 3;
+      const bound = opAmpBoundOf(o);
+      const upper = bound, lower = -bound;
       let limit = null, side = "";
       if (proposed > upper + 1e-9) { limit = upper; side = "upper"; }
       else if (proposed < lower - 1e-9) { limit = lower; side = "lower"; }
       if (limit !== null) {
-        clipped.set(o.id, { limit, side, upper, lower });
+        clipped.set(o.id, { limit, side });
         const row = size + k;
         A2[row].fill(0);
         A2[row][outCol] = 1;
@@ -1288,8 +1289,8 @@ function simulate() {
       c.lastOutI = outI;
       const clip = clipped.get(c.id);
       c.lastClipped = !!clip;
-      if (clip) warnings.push(c.name + " Output Saturated / Clipped at " + fmtUnit(clip.limit, "V") + " (" + clip.side + " rail).");
-      const modelName = c.icModel === "lm741" ? "LM741" : "Ideal Op-Amp";
+      if (clip) warnings.push(c.name + " Output Saturated / Clipped at " + fmtUnit(clip.limit, "V") + " (" + clip.side + " limit).");
+      const modelName = opAmpModelOf(c) === "bounded" ? ("Ideal Op-Amp (\u00B1" + opAmpBoundOf(c) + " V limit)") : "Ideal Op-Amp";
       compsOut.push({ name:c.name, type:"Op-Amp (" + modelName + ")", value:clip ? "CLIPPED" : "ideal", current:fmtUnit(Math.abs(outI), "A") + (Math.abs(outI) > 1e-12 ? (outI > 0 ? " (out)" : " (in)") : ""), note:"Vout = " + fmtUnit(vOut, "V") + ", V+ = " + fmtUnit(vPlus, "V") + ", V− = " + fmtUnit(vMinus, "V") + (clip ? ", output clipped at " + fmtUnit(clip.limit, "V") : "") });
       continue;
     }

@@ -444,9 +444,10 @@ Same fix as Bug Fix 1. Once `R2` sits on two distinct nodes, its value is stampe
 - Theme toggle now calls `render()` so canvas colors refresh immediately.
 
 **Result:**
-- Light Mode matches the requested "Warm Paper & Slate" palette exactly.
+- Light Mode matches the requested "Warm Paper & Slate" palette exactly. 
 - Wires, outlines, and labels have strong contrast on the light canvas.
 - Dark Mode variables and all layout/logic remain untouched.
+- Not satisfied was to bright for liking.
 ## Theme Update — Light Mode Palette Matched to 5-Stripe Reference
 
 **Prompt:**
@@ -475,3 +476,29 @@ Same fix as Bug Fix 1. Once `R2` sits on two distinct nodes, its value is stampe
 - Light Mode now matches the reference stripes (Slate, Sage Gray, Warm Cream, Warm Sand, Warm Clay).
 - Strong contrast for wires, grid, component labels, and node badges.
 - Consistent warm-paper feel across canvas and UI chrome.
+## Op-Amp Model Simplification — Two Ideal Models (Bounded / Unbounded)
+
+**Prompt:**
+> Remove LM741 as a chip model. Keep two "Ideal Op-Amp" models: one unlimited, and one bounded where the user sets the output bound themselves. Remove the ± rail inputs and replace with a single "Output Bound (±V)" input. The bounded model should clip at exactly +bound / −bound. Keep everything else working the same.
+
+**What was done:**
+- Removed the LM741 model and its rail inputs (`supplyHigh`, `supplyLow`) completely.
+- Renamed the model list to:
+  - `ideal` → **Ideal Op-Amp (unlimited)** — no clipping
+  - `bounded` → **Ideal Op-Amp (bounded)** — user sets one bound, clips at `+bound / −bound`
+- Replaced rail inputs with a single **Output Bound (±V)** input (default `12`).
+- Clipping loop now uses `upper = bound`, `lower = -bound` (no more `rails − 3 V` headroom).
+- Added helper functions:
+  - `opAmpModelOf(c)` — returns `"ideal"` or `"bounded"` (migrates legacy `"lm741"` → `"bounded"`)
+  - `opAmpBoundOf(c)` — returns the user-set bound (defaults to 12)
+  - `opAmpModelTag(c)` — shows `Ideal` or `Ideal ±12V` on the canvas label
+- `newComponent()` now sets `icModel: "ideal"`, `outputBound: 12` for op-amps.
+- Results table shows model name as `Ideal Op-Amp` or `Ideal Op-Amp (±12 V limit)`.
+- Warning text updated to: `Output Saturated / Clipped at ±X V (upper/lower limit)`.
+- Old saved circuits with `icModel: "lm741"` load safely as bounded at ±12 V.
+
+**Result:**
+- **Ideal Op-Amp** = theoretical, unlimited output swing.
+- **Ideal Op-Amp (bounded)** = ideal inside the linear range, clips at ±bound (default ±12 V → matches Lab Part 3).
+- No more LM741 datasheet/rail debates.
+- Dark/Light theme, layout, solver, and all other features untouched.
