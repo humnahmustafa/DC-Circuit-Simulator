@@ -139,6 +139,7 @@
   .drawer-tab.active { color:var(--accent); border-bottom-color:var(--accent); background:var(--panel); }
   .drawer-body { padding:12px; overflow-y:auto; flex:1 1 auto; }
   aside.results-panel h2 { font-size:11px; text-transform:uppercase; letter-spacing:1.2px; color:var(--muted); margin:0 0 8px; }
+  .component-list { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:14px; }
   .opamp-panel { display:flex; flex-direction:column; gap:10px; }
   .opamp-panel label { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.6px; display:block; margin-bottom:4px; }
   .opamp-panel select, .opamp-panel input { font:inherit; font-size:13px; padding:6px 9px; border-radius:6px; border:1px solid var(--border); background:var(--panel-2); color:var(--text); width:100%; }
@@ -182,16 +183,9 @@
   <button id="runBtn" class="primary">▶ Run Simulation</button>
 </header>
 <div class="toolbar" id="toolButtons">
-  <span class="toolbar-label">Components</span>
+  <span class="toolbar-label">Tools</span>
   <button class="tool active" data-tool="select">↖ Select / Pan</button>
   <button class="tool" data-tool="wire">〰 Wire</button>
-  <button class="tool" data-tool="vsource" draggable="true">🔋 Voltage source</button>
-  <button class="tool" data-tool="resistor" draggable="true">▭ Resistor</button>
-  <button class="tool" data-tool="opamp" draggable="true">△ Op-Amp</button>
-  <button class="tool" data-tool="ground" draggable="true">⏚ Ground</button>
-  <button class="tool" data-tool="switch" draggable="true">⏻ Switch</button>
-  <button class="tool" data-tool="ammeter" draggable="true"> Ammeter</button>
-  <button class="tool" data-tool="voltmeter" draggable="true"> Voltmeter</button>
   <button class="tool" data-tool="delete">🗑 Delete</button>
   <div class="toolbar-toggles">
     <label class="node-name-toggle" title="Show or hide electrical node names on the circuit canvas">
@@ -229,11 +223,22 @@
   <aside class="results-panel">
     <div class="drawer-tabs">
       <button class="drawer-tab active" id="tabResults">Simulation</button>
-      <button class="drawer-tab" id="tabOpAmp">Op-Amp IC</button>
+      <button class="drawer-tab" id="tabOpAmp">Components</button>
     </div>
     <div class="drawer-body">
       <div id="results"><p class="hint">Press <b>Run Simulation</b> to solve the circuit.</p></div>
-      <div id="opampInspector" style="display:none;"></div>
+      <div id="componentsPanel" style="display:none;">
+        <div class="component-list">
+          <button class="tool" data-tool="vsource" draggable="true">🔋 Voltage source</button>
+          <button class="tool" data-tool="resistor" draggable="true">▭ Resistor</button>
+          <button class="tool" data-tool="opamp" draggable="true">△ Op-Amp</button>
+          <button class="tool" data-tool="ground" draggable="true">⏚ Ground</button>
+          <button class="tool" data-tool="switch" draggable="true">⏻ Switch</button>
+          <button class="tool" data-tool="ammeter" draggable="true"> Ammeter</button>
+          <button class="tool" data-tool="voltmeter" draggable="true"> Voltmeter</button>
+        </div>
+        <div id="opampInspector"></div>
+      </div>
     </div>
   </aside>
 </main>
@@ -352,6 +357,25 @@ function cutWiresUnderComponents() {
       }
     }
   }
+  splitWiresAtTerminals();
+}
+
+// A terminal resting on the middle of a wire splits it there, forming a junction.
+function splitWiresAtTerminals() {
+  for (const c of state.components) {
+    DEFS[c.type].terminals.forEach((_, i) => {
+      const p = terminalInfo(c.id + ":" + i).pos;
+      const joint = cornerKey(p.x, p.y);
+      const same = q => Math.hypot(p.x - q.x, p.y - q.y) < 0.5;
+      for (const w of state.wires.slice()) {
+        const a = endpointPos(w.from), b = endpointPos(w.to);
+        if (!a || !b || same(a) || same(b) || !pointOnSegment(p, a, b)) continue;
+        state.wires = state.wires.filter(x => x !== w);
+        addWire(w.from, joint);
+        addWire(joint, w.to);
+      }
+    });
+  }
 }
 
 function buildNodeTopology() {
@@ -371,6 +395,7 @@ function buildNodeTopology() {
   }
   const grounds = state.components.filter(c => c.type === "ground");
   for (let i = 1; i < grounds.length; i++) uf.union(grounds[0].id + ":0", grounds[i].id + ":0");
+  const terminalAt = new Map();
   for (const c of state.components) {
     DEFS[c.type].terminals.forEach((_, i) => {
       const key = c.id + ":" + i;
@@ -378,6 +403,8 @@ function buildNodeTopology() {
       if (!info) return;
       const ck = cornerKey(info.pos.x, info.pos.y);
       if (uf.has(ck)) uf.union(key, ck);
+      if (terminalAt.has(ck)) uf.union(key, terminalAt.get(ck));
+      else terminalAt.set(ck, key);
     });
   }
   for (const c of state.components) {
@@ -896,7 +923,7 @@ function setDrawerTab(tab) {
   document.getElementById("tabResults").classList.toggle("active", tab === "results");
   document.getElementById("tabOpAmp").classList.toggle("active", tab === "opamp");
   document.getElementById("results").style.display = tab === "results" ? "" : "none";
-  document.getElementById("opampInspector").style.display = tab === "opamp" ? "" : "none";
+  document.getElementById("componentsPanel").style.display = tab === "opamp" ? "" : "none";
 }
 
 gridDotLayer.addEventListener("click", ev => {
@@ -1396,6 +1423,7 @@ function routeCurrentsThroughWires(res) {
     }
   }
 
+  const firstAt = new Map();
   for (const c of state.components) {
     const terminals = DEFS[c.type].terminals;
     terminals.forEach((_, index) => {
@@ -1403,6 +1431,8 @@ function routeCurrentsThroughWires(res) {
       const info = terminalInfo(terminalKey);
       if (!info) return;
       const gridKey = cornerKey(info.pos.x, info.pos.y);
+      if (firstAt.has(gridKey)) addEdge("touch:" + terminalKey, "join", terminalKey, firstAt.get(gridKey));
+      else firstAt.set(gridKey, terminalKey);
       if (endpointToNodeId.has(terminalKey) && endpointToNodeId.has(gridKey) &&
           endpointToNodeId.get(terminalKey) === endpointToNodeId.get(gridKey)) {
         addEdge("join:" + terminalKey, "join", terminalKey, gridKey);

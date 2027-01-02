@@ -502,3 +502,15 @@ Same fix as Bug Fix 1. Once `R2` sits on two distinct nodes, its value is stampe
 - **Ideal Op-Amp (bounded)** = ideal inside the linear range, clips at ±bound (default ±12 V → matches Lab Part 3).
 - No more LM741 datasheet/rail debates.
 - Dark/Light theme, layout, solver, and all other features untouched.
+
+**Prompt 1: Clean up the interface**
+
+>I want to make interface clear like right now horizontal bar is so messy as u can see op amp has a different section with simulation results on the right i want it to renamed to components and all circuit components should move there and rest should be left o horizontal bar dont change anything else
+
+**Result:** Renamed the "Op-Amp IC" tab to "Components" and moved the seven circuit components into it. Select / Pan, Wire, Delete and the two "Show" checkboxes stayed in the top bar, now labelled "Tools".
+
+**Prompt 2: Fix components not connecting**
+
+>I think something in the code has changes because if u place things on the node they dont combine if u place groung on nofe or wire it doest automatically wire togather before it did
+
+**Result:** Parts placed terminal to terminal now connect. A terminal placed on a wire now splits it into a junction. The earlier interface change had not caused the terminal-to-terminal bug.
